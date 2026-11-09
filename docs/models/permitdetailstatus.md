@@ -1,6 +1,6 @@
 # PermitDetailStatus
 
-One of FILED, ISSUED, IN_PROGRESS, FINAL, EXPIRED, CANCELLED, REVOKED, INTERCONNECTED, UNKNOWN -- normalised by us from each source's own vocabulary. UNKNOWN means the source published no status, never that the permit is inactive. INTERCONNECTED comes from the California NEM solar feed.
+One of FILED, ISSUED, IN_PROGRESS, FINAL, EXPIRED, CANCELLED, REVOKED, INTERCONNECTED, UNKNOWN -- normalised by us from each source's own vocabulary. UNKNOWN means no recognized normalized status is available; the source value may be missing or unrecognized. It does not establish whether the permit is active. INTERCONNECTED comes from the California NEM solar feed.
 
 ## Example Usage
 

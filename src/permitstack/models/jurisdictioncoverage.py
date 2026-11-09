@@ -7,18 +7,22 @@ from permitstack.types import (
     OptionalNullable,
     UNSET,
     UNSET_SENTINEL,
+    current_exclude_none,
+    serialize_with_info,
 )
+from permitstack.types.basemodel import current_filtered_dump
 from pydantic import model_serializer
 from typing import Optional
 from typing_extensions import NotRequired, TypedDict
 
 
 class JurisdictionCoverageTypedDict(TypedDict):
-    r"""How current one jurisdiction's data is, for the jurisdictions on THIS page of results.
+    r"""Recorded currency and contractor-name presence for jurisdictions on this page.
 
-    Lets you tell \"this source has not yet published the window you asked about\" apart from
-    \"this data is missing\": `data_through` is the newest permit we hold for the jurisdiction,
-    and `with_contractor` shows how many rows on this page carry a contractor name.
+    `data_through` is the newest relevant held permit date where measured; it may
+    be null. A current date does not establish complete capture or explain why a
+    particular record is missing. `with_contractor` counts records on this page
+    with a linked contractor name, not a source-wide completeness measurement.
     """
 
     jurisdiction: str
@@ -29,11 +33,12 @@ class JurisdictionCoverageTypedDict(TypedDict):
 
 
 class JurisdictionCoverage(BaseModel):
-    r"""How current one jurisdiction's data is, for the jurisdictions on THIS page of results.
+    r"""Recorded currency and contractor-name presence for jurisdictions on this page.
 
-    Lets you tell \"this source has not yet published the window you asked about\" apart from
-    \"this data is missing\": `data_through` is the newest permit we hold for the jurisdiction,
-    and `with_contractor` shows how many rows on this page carry a contractor name.
+    `data_through` is the newest relevant held permit date where measured; it may
+    be null. A current date does not establish complete capture or explain why a
+    particular record is missing. `with_contractor` counts records on this page
+    with a linked contractor name, not a source-wide completeness measurement.
     """
 
     jurisdiction: str
@@ -47,16 +52,23 @@ class JurisdictionCoverage(BaseModel):
     with_contractor: Optional[int] = 0
 
     @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
     def serialize_model(self, handler):
         optional_fields = set(
             ["data_through", "status", "results_on_page", "with_contractor"]
         )
         nullable_fields = set(["data_through"])
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
         serialized = handler(self)
         m = {}
 
         for n, f in type(self).model_fields.items():
-            k = f.alias or n
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
             val = serialized.get(k, serialized.get(n))
             is_nullable_and_explicitly_set = (
                 k in nullable_fields

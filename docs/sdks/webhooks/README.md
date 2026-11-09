@@ -2,7 +2,7 @@
 
 ## Overview
 
-New and changed permits pushed to your endpoint about 60 seconds after we ingest them; most sources are ingested nightly. Developer plan ($79/mo) and above.
+Webhooks attempt signed delivery of eligible matching records after ingestion. Most sources have scheduled nightly ingestion; the dispatcher is scheduled every 60 seconds. That cadence is not an arrival deadline. Source publication, matching windows, backlog, retries and endpoint availability affect delivery. Developer plan ($79/mo) and above.
 
 ### Available Operations
 
@@ -28,7 +28,7 @@ from permitstack import Permitstack
 
 
 with Permitstack(
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.webhooks.list_webhooks()
@@ -57,13 +57,16 @@ with Permitstack(
 
 ## create_webhook
 
-Register a webhook to be notified when new permits match your filters.
+Register a webhook for eligible matching records after ingestion.
 
 Available on the Developer plan and above (see /v1/billing/plans for current
-pricing). Maximum 10 webhooks per API key.
-When a new permit matches your filters, we'll POST the permit data as JSON to your URL.
-Set contractor_name to track a specific company — you'll get a POST within minutes
-of any permit they pull appearing in our data (competitor tracking).
+pricing). Maximum 10 webhooks per API key. Eligible deliveries are JSON POSTs.
+Set contractor_name to filter by recorded names. Source coverage and missing
+names affect matches; a match does not establish completed work or a customer.
+The dispatcher is scheduled every 60 seconds. Matching windows, backlog,
+retries and endpoint availability affect delivery; there is no fixed arrival
+deadline or guarantee that every matching source record will be delivered.
+Check source data-through dates separately from ingestion and dispatch cadence.
 
 ### Example Usage
 
@@ -74,7 +77,7 @@ from permitstack import Permitstack
 
 
 with Permitstack(
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.webhooks.create_webhook(url="https://helpful-cafe.biz")
@@ -123,7 +126,7 @@ from permitstack import Permitstack
 
 
 with Permitstack(
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.webhooks.delete_webhook(webhook_id="<id>")
@@ -170,7 +173,7 @@ from permitstack import Permitstack
 
 
 with Permitstack(
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.webhooks.update_webhook(webhook_id="<id>", is_active=True)
@@ -196,6 +199,7 @@ with Permitstack(
 
 | Error Type                     | Status Code                    | Content Type                   |
 | ------------------------------ | ------------------------------ | ------------------------------ |
+| errors.FeatureLockedError      | 403                            | application/json               |
 | errors.HTTPValidationError     | 422                            | application/json               |
 | errors.ErrorDetail             | 401, 429                       | application/json               |
 | errors.PermitstackDefaultError | 4XX, 5XX                       | \*/\*                          |
@@ -216,7 +220,7 @@ from permitstack import Permitstack
 
 
 with Permitstack(
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.webhooks.test_webhook(webhook_id="<id>")
@@ -263,7 +267,7 @@ from permitstack import Permitstack
 
 
 with Permitstack(
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.webhooks.get_webhook_deliveries(webhook_id="<id>", limit=20)
@@ -310,7 +314,7 @@ from permitstack import Permitstack
 
 
 with Permitstack(
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.webhooks.rotate_webhook_secret(webhook_id="<id>")
@@ -356,7 +360,7 @@ from permitstack import Permitstack
 
 
 with Permitstack(
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.webhooks.get_webhook_secret(webhook_id="<id>")

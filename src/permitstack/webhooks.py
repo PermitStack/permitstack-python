@@ -10,7 +10,7 @@ from typing import Any, Mapping, Optional
 
 
 class Webhooks(BaseSDK):
-    r"""New and changed permits pushed to your endpoint about 60 seconds after we ingest them; most sources are ingested nightly. Developer plan ($79/mo) and above."""
+    r"""Webhooks attempt signed delivery of eligible matching records after ingestion. Most sources have scheduled nightly ingestion; the dispatcher is scheduled every 60 seconds. That cadence is not an arrival deadline. Source publication, matching windows, backlog, retries and endpoint availability affect delivery. Developer plan ($79/mo) and above."""
 
     def list_webhooks(
         self,
@@ -209,13 +209,16 @@ class Webhooks(BaseSDK):
     ) -> Any:
         r"""Create Webhook
 
-        Register a webhook to be notified when new permits match your filters.
+        Register a webhook for eligible matching records after ingestion.
 
         Available on the Developer plan and above (see /v1/billing/plans for current
-        pricing). Maximum 10 webhooks per API key.
-        When a new permit matches your filters, we'll POST the permit data as JSON to your URL.
-        Set contractor_name to track a specific company — you'll get a POST within minutes
-        of any permit they pull appearing in our data (competitor tracking).
+        pricing). Maximum 10 webhooks per API key. Eligible deliveries are JSON POSTs.
+        Set contractor_name to filter by recorded names. Source coverage and missing
+        names affect matches; a match does not establish completed work or a customer.
+        The dispatcher is scheduled every 60 seconds. Matching windows, backlog,
+        retries and endpoint availability affect delivery; there is no fixed arrival
+        deadline or guarantee that every matching source record will be delivered.
+        Check source data-through dates separately from ingestion and dispatch cadence.
 
         :param url:
         :param city:
@@ -343,13 +346,16 @@ class Webhooks(BaseSDK):
     ) -> Any:
         r"""Create Webhook
 
-        Register a webhook to be notified when new permits match your filters.
+        Register a webhook for eligible matching records after ingestion.
 
         Available on the Developer plan and above (see /v1/billing/plans for current
-        pricing). Maximum 10 webhooks per API key.
-        When a new permit matches your filters, we'll POST the permit data as JSON to your URL.
-        Set contractor_name to track a specific company — you'll get a POST within minutes
-        of any permit they pull appearing in our data (competitor tracking).
+        pricing). Maximum 10 webhooks per API key. Eligible deliveries are JSON POSTs.
+        Set contractor_name to filter by recorded names. Source coverage and missing
+        names affect matches; a match does not establish completed work or a customer.
+        The dispatcher is scheduled every 60 seconds. Matching windows, backlog,
+        retries and endpoint availability affect delivery; there is no fixed arrival
+        deadline or guarantee that every matching source record will be delivered.
+        Check source data-through dates separately from ingestion and dispatch cadence.
 
         :param url:
         :param city:
@@ -753,6 +759,11 @@ class Webhooks(BaseSDK):
         response_data: Any = None
         if utils.match_response(http_res, "200", "application/json"):
             return unmarshal_json_response(Any, http_res)
+        if utils.match_response(http_res, "403", "application/json"):
+            response_data = unmarshal_json_response(
+                errors.FeatureLockedErrorData, http_res
+            )
+            raise errors.FeatureLockedError(response_data, http_res)
         if utils.match_response(http_res, "422", "application/json"):
             response_data = unmarshal_json_response(
                 errors.HTTPValidationErrorData, http_res
@@ -863,6 +874,11 @@ class Webhooks(BaseSDK):
         response_data: Any = None
         if utils.match_response(http_res, "200", "application/json"):
             return unmarshal_json_response(Any, http_res)
+        if utils.match_response(http_res, "403", "application/json"):
+            response_data = unmarshal_json_response(
+                errors.FeatureLockedErrorData, http_res
+            )
+            raise errors.FeatureLockedError(response_data, http_res)
         if utils.match_response(http_res, "422", "application/json"):
             response_data = unmarshal_json_response(
                 errors.HTTPValidationErrorData, http_res

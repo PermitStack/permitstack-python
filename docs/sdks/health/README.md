@@ -22,7 +22,7 @@ from permitstack import Permitstack
 
 
 with Permitstack(
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.health.health_check()
@@ -63,7 +63,7 @@ from permitstack import Permitstack
 
 
 with Permitstack(
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.health.public_stats()

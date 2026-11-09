@@ -10,7 +10,10 @@ from permitstack.types import (
     OptionalNullable,
     UNSET,
     UNSET_SENTINEL,
+    current_exclude_none,
+    serialize_with_info,
 )
+from permitstack.types.basemodel import current_filtered_dump
 from permitstack.utils import FieldMetadata, QueryParamMetadata
 import pydantic
 from pydantic import model_serializer
@@ -28,7 +31,7 @@ class SearchPermitsRequestTypedDict(TypedDict):
     jurisdiction: NotRequired[Nullable[str]]
     r"""Jurisdiction name (e.g. 'Wake County', 'Tacoma') or partial match"""
     address: NotRequired[Nullable[str]]
-    r"""Street address, partial + case-insensitive (e.g. '1600 Pennsylvania') — indexed, fast"""
+    r"""Street address, partial + case-insensitive (e.g. '1600 Pennsylvania')  -  indexed, fast"""
     lat: NotRequired[Nullable[float]]
     r"""Latitude for radius search"""
     lng: NotRequired[Nullable[float]]
@@ -36,13 +39,13 @@ class SearchPermitsRequestTypedDict(TypedDict):
     radius_miles: NotRequired[float]
     r"""Radius in miles (used with lat/lng)"""
     fields: NotRequired[str]
-    r"""'summary' (default) or 'full'. With 'full' each result is a PermitDetail rather than a PermitSummary -- the same nine extra columns GET /v1/permits/{id} returns (record_kind, date_expired, fee_amount, stories, units, square_footage, applicant_name, contractor_license, created_at) -- so you do not fetch them one permit at a time. See the PermitDetail schema for their types; the declared response schema here is PermitSummary, which is the default shape. Developer plan and above."""
+    r"""'summary' (default) or 'full'. With 'full' each result is a PermitDetail rather than a PermitSummary -- the same nine extra columns GET /v1/permits/{id} returns (record_kind, date_expired, fee_amount, stories, units, square_footage, applicant_name, contractor_license, created_at) -- so you do not fetch them one permit at a time. See the PermitDetail schema for their types; the declared response schema here is PermitSummary, which is the default shape. Developer plan and above, or record credits without owner data."""
     bbox: NotRequired[Nullable[str]]
     r"""Map-viewport bounding box 'minLng,minLat,maxLng,maxLat'. Returns permits whose location falls inside the box (geocoded permits only)."""
     polygon: NotRequired[Nullable[str]]
     r"""A drawn area as a GeoJSON Polygon geometry (URL-encoded), e.g. {\"type\":\"Polygon\",\"coordinates\":[[[lng,lat],...]]}. Returns permits inside the polygon (geocoded permits only)."""
     category: NotRequired[Nullable[str]]
-    r"""Permit category (e.g. solar, SOLAR, roofing, hvac — case insensitive)"""
+    r"""Permit category (e.g. solar, SOLAR, roofing, hvac  -  case insensitive)"""
     status: NotRequired[Nullable[PermitStatus]]
     r"""Permit status (e.g. issued, filed, final)"""
     property_type: NotRequired[Nullable[PropertyType]]
@@ -50,7 +53,7 @@ class SearchPermitsRequestTypedDict(TypedDict):
     tag: NotRequired[Nullable[str]]
     r"""Filter by tag"""
     record_kind: NotRequired[str]
-    r"""Record kind: 'permit' (default, building permits only), 'contractor', 'tag', 'non_building', 'admin', or 'all'"""
+    r"""Record kind: 'permit' (default, building permits only), 'contractor', 'tag', 'non_building', 'admin', 'program' (incentive-program records counted through another dataset, e.g. NYSERDA NY-Sun), or 'all'"""
     filed_after: NotRequired[Nullable[date]]
     r"""Filed on or after this date"""
     filed_before: NotRequired[Nullable[date]]
@@ -60,7 +63,7 @@ class SearchPermitsRequestTypedDict(TypedDict):
     issued_before: NotRequired[Nullable[date]]
     r"""Issued on or before this date"""
     date_after: NotRequired[Nullable[date]]
-    r"""On or after this date, matched against whichever date a record has (issued, else filed). Use this when a source populates only one of issued/filed — e.g. issued-only feeds vs filed-only feeds."""
+    r"""On or after this date, matched against whichever date a record has (issued, else filed). Use this when a source populates only one of issued/filed  -  e.g. issued-only feeds vs filed-only feeds."""
     date_before: NotRequired[Nullable[date]]
     r"""On or before this date, matched against whichever date a record has (issued, else filed)."""
     parcel: NotRequired[Nullable[str]]
@@ -81,10 +84,12 @@ class SearchPermitsRequestTypedDict(TypedDict):
     r"""Substring match on the enriched work scope"""
     q: NotRequired[Nullable[str]]
     r"""Case-insensitive substring match across description, address, and permit number. Terms under 3 characters are matched but not counted: `total` is null with total_unknown=true (a 1-2 character term has no trigram index and the count would cost tens of seconds)."""
+    permit_number: NotRequired[Nullable[str]]
+    r"""Exact permit number as the issuing jurisdiction assigned it, case-insensitive (surrounding spaces ignored). Narrower and much faster than q= for a known number. The same number can exist in more than one jurisdiction, so add city or state to tell them apart."""
     contractor_name: NotRequired[Nullable[str]]
     r"""Contractor name (partial match)"""
     owner_filed: NotRequired[Nullable[bool]]
-    r"""true = owner-filed permits only (no contractor on record but an owner name is present — often a DIY/homeowner lead, though for feeds that don't capture contractors the owner may be a builder or institution); false = permits that have a contractor"""
+    r"""true selects records with no linked contractor and a recorded owner name, using source contractor coverage checks; false selects records with a linked contractor. This filter does not verify who filed, homeowner status or purchase intent."""
     has_owner_address: NotRequired[Nullable[bool]]
     r"""true = only permits that carry a property-owner mailing address; false = only those that do not. Coverage varies sharply by jurisdiction (we hold the county assessor roll for some and not others), so this is a targeting filter rather than a defect: it returns exactly the rows that are actionable. The address itself is visible on Business and above."""
     page: NotRequired[int]
@@ -135,7 +140,7 @@ class SearchPermitsRequest(BaseModel):
         OptionalNullable[str],
         FieldMetadata(query=QueryParamMetadata(style="form", explode=True)),
     ] = UNSET
-    r"""Street address, partial + case-insensitive (e.g. '1600 Pennsylvania') — indexed, fast"""
+    r"""Street address, partial + case-insensitive (e.g. '1600 Pennsylvania')  -  indexed, fast"""
 
     lat: Annotated[
         OptionalNullable[float],
@@ -159,7 +164,7 @@ class SearchPermitsRequest(BaseModel):
         Optional[str],
         FieldMetadata(query=QueryParamMetadata(style="form", explode=True)),
     ] = "summary"
-    r"""'summary' (default) or 'full'. With 'full' each result is a PermitDetail rather than a PermitSummary -- the same nine extra columns GET /v1/permits/{id} returns (record_kind, date_expired, fee_amount, stories, units, square_footage, applicant_name, contractor_license, created_at) -- so you do not fetch them one permit at a time. See the PermitDetail schema for their types; the declared response schema here is PermitSummary, which is the default shape. Developer plan and above."""
+    r"""'summary' (default) or 'full'. With 'full' each result is a PermitDetail rather than a PermitSummary -- the same nine extra columns GET /v1/permits/{id} returns (record_kind, date_expired, fee_amount, stories, units, square_footage, applicant_name, contractor_license, created_at) -- so you do not fetch them one permit at a time. See the PermitDetail schema for their types; the declared response schema here is PermitSummary, which is the default shape. Developer plan and above, or record credits without owner data."""
 
     bbox: Annotated[
         OptionalNullable[str],
@@ -177,7 +182,7 @@ class SearchPermitsRequest(BaseModel):
         OptionalNullable[str],
         FieldMetadata(query=QueryParamMetadata(style="form", explode=True)),
     ] = UNSET
-    r"""Permit category (e.g. solar, SOLAR, roofing, hvac — case insensitive)"""
+    r"""Permit category (e.g. solar, SOLAR, roofing, hvac  -  case insensitive)"""
 
     status: Annotated[
         OptionalNullable[PermitStatus],
@@ -201,7 +206,7 @@ class SearchPermitsRequest(BaseModel):
         Optional[str],
         FieldMetadata(query=QueryParamMetadata(style="form", explode=True)),
     ] = "permit"
-    r"""Record kind: 'permit' (default, building permits only), 'contractor', 'tag', 'non_building', 'admin', or 'all'"""
+    r"""Record kind: 'permit' (default, building permits only), 'contractor', 'tag', 'non_building', 'admin', 'program' (incentive-program records counted through another dataset, e.g. NYSERDA NY-Sun), or 'all'"""
 
     filed_after: Annotated[
         OptionalNullable[date],
@@ -231,7 +236,7 @@ class SearchPermitsRequest(BaseModel):
         OptionalNullable[date],
         FieldMetadata(query=QueryParamMetadata(style="form", explode=True)),
     ] = UNSET
-    r"""On or after this date, matched against whichever date a record has (issued, else filed). Use this when a source populates only one of issued/filed — e.g. issued-only feeds vs filed-only feeds."""
+    r"""On or after this date, matched against whichever date a record has (issued, else filed). Use this when a source populates only one of issued/filed  -  e.g. issued-only feeds vs filed-only feeds."""
 
     date_before: Annotated[
         OptionalNullable[date],
@@ -293,6 +298,12 @@ class SearchPermitsRequest(BaseModel):
     ] = UNSET
     r"""Case-insensitive substring match across description, address, and permit number. Terms under 3 characters are matched but not counted: `total` is null with total_unknown=true (a 1-2 character term has no trigram index and the count would cost tens of seconds)."""
 
+    permit_number: Annotated[
+        OptionalNullable[str],
+        FieldMetadata(query=QueryParamMetadata(style="form", explode=True)),
+    ] = UNSET
+    r"""Exact permit number as the issuing jurisdiction assigned it, case-insensitive (surrounding spaces ignored). Narrower and much faster than q= for a known number. The same number can exist in more than one jurisdiction, so add city or state to tell them apart."""
+
     contractor_name: Annotated[
         OptionalNullable[str],
         FieldMetadata(query=QueryParamMetadata(style="form", explode=True)),
@@ -303,7 +314,7 @@ class SearchPermitsRequest(BaseModel):
         OptionalNullable[bool],
         FieldMetadata(query=QueryParamMetadata(style="form", explode=True)),
     ] = UNSET
-    r"""true = owner-filed permits only (no contractor on record but an owner name is present — often a DIY/homeowner lead, though for feeds that don't capture contractors the owner may be a builder or institution); false = permits that have a contractor"""
+    r"""true selects records with no linked contractor and a recorded owner name, using source contractor coverage checks; false selects records with a linked contractor. This filter does not verify who filed, homeowner status or purchase intent."""
 
     has_owner_address: Annotated[
         OptionalNullable[bool],
@@ -383,6 +394,9 @@ class SearchPermitsRequest(BaseModel):
     r"""Return only the total for these filters -- no permit records. Skips the row fetch entirely, so it is markedly cheaper for both of us when you are sizing a query rather than reading it. `results` comes back empty and `total_capped` / `total_unknown` mean exactly what they always do."""
 
     @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
     def serialize_model(self, handler):
         optional_fields = set(
             [
@@ -417,6 +431,7 @@ class SearchPermitsRequest(BaseModel):
                 "has_enrichment",
                 "scope",
                 "q",
+                "permit_number",
                 "contractor_name",
                 "owner_filed",
                 "has_owner_address",
@@ -461,6 +476,7 @@ class SearchPermitsRequest(BaseModel):
                 "has_enrichment",
                 "scope",
                 "q",
+                "permit_number",
                 "contractor_name",
                 "owner_filed",
                 "has_owner_address",
@@ -472,11 +488,15 @@ class SearchPermitsRequest(BaseModel):
                 "limit",
             ]
         )
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
         serialized = handler(self)
         m = {}
 
         for n, f in type(self).model_fields.items():
-            k = f.alias or n
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
             val = serialized.get(k, serialized.get(n))
             is_nullable_and_explicitly_set = (
                 k in nullable_fields

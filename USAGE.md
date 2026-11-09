@@ -6,7 +6,7 @@ from permitstack import Permitstack
 
 
 with Permitstack(
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.health.health_check()
@@ -28,7 +28,7 @@ from permitstack import Permitstack
 async def main():
 
     async with Permitstack(
-        api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+        api_key=os.getenv("PERMITSTACK_API_KEY"),
     ) as p_client:
 
         res = await p_client.health.health_check_async()

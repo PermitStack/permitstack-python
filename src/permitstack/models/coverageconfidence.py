@@ -7,7 +7,10 @@ from permitstack.types import (
     OptionalNullable,
     UNSET,
     UNSET_SENTINEL,
+    current_exclude_none,
+    serialize_with_info,
 )
+from permitstack.types.basemodel import current_filtered_dump
 from pydantic import model_serializer
 from typing_extensions import NotRequired, TypedDict
 
@@ -30,6 +33,9 @@ class CoverageConfidenceTypedDict(TypedDict):
     jurisdiction_permit_count: NotRequired[Nullable[int]]
     tier_window_days: NotRequired[Nullable[int]]
     tier_window_from: NotRequired[Nullable[str]]
+    capture_ratio: NotRequired[Nullable[float]]
+    capture_checked_at: NotRequired[Nullable[str]]
+    capture_note: NotRequired[Nullable[str]]
 
 
 class CoverageConfidence(BaseModel):
@@ -60,7 +66,16 @@ class CoverageConfidence(BaseModel):
 
     tier_window_from: OptionalNullable[str] = UNSET
 
+    capture_ratio: OptionalNullable[float] = UNSET
+
+    capture_checked_at: OptionalNullable[str] = UNSET
+
+    capture_note: OptionalNullable[str] = UNSET
+
     @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
     def serialize_model(self, handler):
         optional_fields = set(
             [
@@ -71,6 +86,9 @@ class CoverageConfidence(BaseModel):
                 "jurisdiction_permit_count",
                 "tier_window_days",
                 "tier_window_from",
+                "capture_ratio",
+                "capture_checked_at",
+                "capture_note",
             ]
         )
         nullable_fields = set(
@@ -82,13 +100,20 @@ class CoverageConfidence(BaseModel):
                 "jurisdiction_permit_count",
                 "tier_window_days",
                 "tier_window_from",
+                "capture_ratio",
+                "capture_checked_at",
+                "capture_note",
             ]
         )
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
         serialized = handler(self)
         m = {}
 
         for n, f in type(self).model_fields.items():
-            k = f.alias or n
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
             val = serialized.get(k, serialized.get(n))
             is_nullable_and_explicitly_set = (
                 k in nullable_fields

@@ -16,8 +16,8 @@ Monthly permit counts and total valuation for a city/state/category.
 
 Available on the Developer plan and above (see /v1/billing/plans for current pricing).
 
-Served from a nightly rollup, so it answers in milliseconds where the equivalent
-search-and-count takes seconds. At least one of `state` or `city` is required: an
+Served from a nightly rollup. Inspect `as_of` to assess its age.
+At least one of `state` or `city` is required: an
 unfiltered national series would be a different (and much larger) product.
 
 ### Example Usage
@@ -29,7 +29,7 @@ from permitstack import Permitstack
 
 
 with Permitstack(
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.metrics.metrics_monthly(months=24)
@@ -77,7 +77,7 @@ from permitstack import Permitstack
 
 
 with Permitstack(
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.metrics.metrics_current(days=90)
@@ -124,7 +124,7 @@ from permitstack import Permitstack
 
 
 with Permitstack(
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.metrics.metrics_cities(state="Virginia", months=12, limit=50)

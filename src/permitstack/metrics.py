@@ -30,8 +30,8 @@ class Metrics(BaseSDK):
 
         Available on the Developer plan and above (see /v1/billing/plans for current pricing).
 
-        Served from a nightly rollup, so it answers in milliseconds where the equivalent
-        search-and-count takes seconds. At least one of `state` or `city` is required: an
+        Served from a nightly rollup. Inspect `as_of` to assess its age.
+        At least one of `state` or `city` is required: an
         unfiltered national series would be a different (and much larger) product.
 
         :param state: Two-letter state code, e.g. FL
@@ -97,7 +97,7 @@ class Metrics(BaseSDK):
                 security_source=get_security_from_env(
                     self.sdk_configuration.security, models.Security
                 ),
-                tags=["Metrics", "Metrics"],
+                tags=["Metrics"],
                 extensions=None,
             ),
             request=req,
@@ -152,8 +152,8 @@ class Metrics(BaseSDK):
 
         Available on the Developer plan and above (see /v1/billing/plans for current pricing).
 
-        Served from a nightly rollup, so it answers in milliseconds where the equivalent
-        search-and-count takes seconds. At least one of `state` or `city` is required: an
+        Served from a nightly rollup. Inspect `as_of` to assess its age.
+        At least one of `state` or `city` is required: an
         unfiltered national series would be a different (and much larger) product.
 
         :param state: Two-letter state code, e.g. FL
@@ -219,7 +219,7 @@ class Metrics(BaseSDK):
                 security_source=get_security_from_env(
                     self.sdk_configuration.security, models.Security
                 ),
-                tags=["Metrics", "Metrics"],
+                tags=["Metrics"],
                 extensions=None,
             ),
             request=req,
@@ -334,7 +334,7 @@ class Metrics(BaseSDK):
                 security_source=get_security_from_env(
                     self.sdk_configuration.security, models.Security
                 ),
-                tags=["Metrics", "Metrics"],
+                tags=["Metrics"],
                 extensions=None,
             ),
             request=req,
@@ -449,7 +449,7 @@ class Metrics(BaseSDK):
                 security_source=get_security_from_env(
                     self.sdk_configuration.security, models.Security
                 ),
-                tags=["Metrics", "Metrics"],
+                tags=["Metrics"],
                 extensions=None,
             ),
             request=req,
@@ -567,7 +567,7 @@ class Metrics(BaseSDK):
                 security_source=get_security_from_env(
                     self.sdk_configuration.security, models.Security
                 ),
-                tags=["Metrics", "Metrics"],
+                tags=["Metrics"],
                 extensions=None,
             ),
             request=req,
@@ -685,7 +685,7 @@ class Metrics(BaseSDK):
                 security_source=get_security_from_env(
                     self.sdk_configuration.security, models.Security
                 ),
-                tags=["Metrics", "Metrics"],
+                tags=["Metrics"],
                 extensions=None,
             ),
             request=req,

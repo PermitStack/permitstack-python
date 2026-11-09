@@ -1,9 +1,9 @@
-speakeasyVersion: 1.800.0
+speakeasyVersion: 1.806.0
 sources:
     PermitStack:
         sourceNamespace: permit-stack
-        sourceRevisionDigest: sha256:1a4976b955c46dbd57c915c577f053e6bd351a8c72214413036be4f5cca74f6b
-        sourceBlobDigest: sha256:aae87f59f31a49ae0212cdc19b88787f7bc34e082f6f956d546e93ad4440d5b4
+        sourceRevisionDigest: sha256:869f51790f5eec5654798eb4e0d234a8bfb925991857080b330db92730a1d3b6
+        sourceBlobDigest: sha256:c082ddc527ab681173e94f29e3fcba7920e30f5ada20fe25a07bd240e645c6b8
         tags:
             - latest
             - 1.0.0
@@ -11,10 +11,10 @@ targets:
     permitstack:
         source: PermitStack
         sourceNamespace: permit-stack
-        sourceRevisionDigest: sha256:1a4976b955c46dbd57c915c577f053e6bd351a8c72214413036be4f5cca74f6b
-        sourceBlobDigest: sha256:aae87f59f31a49ae0212cdc19b88787f7bc34e082f6f956d546e93ad4440d5b4
+        sourceRevisionDigest: sha256:869f51790f5eec5654798eb4e0d234a8bfb925991857080b330db92730a1d3b6
+        sourceBlobDigest: sha256:c082ddc527ab681173e94f29e3fcba7920e30f5ada20fe25a07bd240e645c6b8
         codeSamplesNamespace: permit-stack-python-code-samples
-        codeSamplesRevisionDigest: sha256:9311c8e7da7a29a7de81187b9cc1e41486f25d4c48e39f819fc577facd34567c
+        codeSamplesRevisionDigest: sha256:b408a795a2d8ce676baf0269c762ea90fabbe8c770920c73078cac0b3b7a0b0c
 workflow:
     workflowVersion: 1.0.0
     speakeasyVersion: latest

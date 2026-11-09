@@ -21,3 +21,6 @@ underwriting) workflow can tell UNKNOWN apart from genuinely-no-work.
 | `note`                      | *str*                       | :heavy_check_mark:          | N/A                         |
 | `tier_window_days`          | *OptionalNullable[int]*     | :heavy_minus_sign:          | N/A                         |
 | `tier_window_from`          | *OptionalNullable[str]*     | :heavy_minus_sign:          | N/A                         |
+| `capture_ratio`             | *OptionalNullable[float]*   | :heavy_minus_sign:          | N/A                         |
+| `capture_checked_at`        | *OptionalNullable[str]*     | :heavy_minus_sign:          | N/A                         |
+| `capture_note`              | *OptionalNullable[str]*     | :heavy_minus_sign:          | N/A                         |

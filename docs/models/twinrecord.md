@@ -1,0 +1,20 @@
+# TwinRecord
+
+Another source's copy of the same record (a twin), with its own status and money: the
+hearing outcome of a building violation lives on its hearing-feed twin (D4).
+
+
+## Fields
+
+| Field                                                                        | Type                                                                         | Required                                                                     | Description                                                                  |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `id`                                                                         | *str*                                                                        | :heavy_check_mark:                                                           | N/A                                                                          |
+| `source`                                                                     | *str*                                                                        | :heavy_check_mark:                                                           | N/A                                                                          |
+| `source_id`                                                                  | *str*                                                                        | :heavy_check_mark:                                                           | N/A                                                                          |
+| `status`                                                                     | *str*                                                                        | :heavy_check_mark:                                                           | N/A                                                                          |
+| `status_raw`                                                                 | *OptionalNullable[str]*                                                      | :heavy_minus_sign:                                                           | N/A                                                                          |
+| `fine_amount`                                                                | *OptionalNullable[float]*                                                    | :heavy_minus_sign:                                                           | N/A                                                                          |
+| `amount_paid`                                                                | *OptionalNullable[float]*                                                    | :heavy_minus_sign:                                                           | N/A                                                                          |
+| `balance_due`                                                                | *OptionalNullable[float]*                                                    | :heavy_minus_sign:                                                           | N/A                                                                          |
+| `closed_date`                                                                | [datetime](https://docs.python.org/3/library/datetime.html#datetime-objects) | :heavy_minus_sign:                                                           | N/A                                                                          |
+| `case_number`                                                                | *OptionalNullable[str]*                                                      | :heavy_minus_sign:                                                           | N/A                                                                          |

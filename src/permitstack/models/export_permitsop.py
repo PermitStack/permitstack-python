@@ -10,15 +10,26 @@ from permitstack.types import (
     OptionalNullable,
     UNSET,
     UNSET_SENTINEL,
+    current_exclude_none,
+    serialize_with_info,
 )
+from permitstack.types.basemodel import current_filtered_dump
 from permitstack.utils import FieldMetadata, QueryParamMetadata
 import pydantic
 from pydantic import model_serializer
-from typing import Optional
-from typing_extensions import Annotated, NotRequired, TypedDict
+from typing import Optional, Union
+from typing_extensions import Annotated, NotRequired, TypeAliasType, TypedDict
 
 
 class ExportPermitsRequestTypedDict(TypedDict):
+    preview: NotRequired[bool]
+    r"""Count this bounded export without returning records. Preview pricing is reported by /v1/credits/balance; credit_cost quotes the subsequent download."""
+    expected_preview_credit_cost: NotRequired[Nullable[int]]
+    r"""Refuse sizing if its own credit cost changed since balance was read."""
+    expected_rows: NotRequired[Nullable[int]]
+    r"""Refuse download if the count changed since preview."""
+    expected_credit_cost: NotRequired[Nullable[int]]
+    r"""Refuse download if the credit cost changed since preview."""
     zip_code: NotRequired[Nullable[str]]
     city: NotRequired[Nullable[str]]
     state: NotRequired[Nullable[str]]
@@ -47,7 +58,7 @@ class ExportPermitsRequestTypedDict(TypedDict):
     q: NotRequired[Nullable[str]]
     contractor_name: NotRequired[Nullable[str]]
     owner_filed: NotRequired[Nullable[bool]]
-    r"""true = owner-filed permits only (no contractor on record, owner name present — often DIY/homeowner leads, though for feeds without contractor capture the owner may be a builder/institution); false = permits that have a contractor"""
+    r"""true selects records with no linked contractor and a recorded owner name, using source contractor coverage checks; false selects records with a linked contractor. This filter does not verify who filed, homeowner status or purchase intent."""
     jurisdiction: NotRequired[Nullable[str]]
     r"""A jurisdiction's id (from /v1/jurisdictions) or its name, partial and case-insensitive -- the same matching as /v1/permits/search. Lets a full load be partitioned along the coverage list."""
     limit: NotRequired[int]
@@ -65,6 +76,30 @@ class ExportPermitsRequestTypedDict(TypedDict):
 
 
 class ExportPermitsRequest(BaseModel):
+    preview: Annotated[
+        Optional[bool],
+        FieldMetadata(query=QueryParamMetadata(style="form", explode=True)),
+    ] = False
+    r"""Count this bounded export without returning records. Preview pricing is reported by /v1/credits/balance; credit_cost quotes the subsequent download."""
+
+    expected_preview_credit_cost: Annotated[
+        OptionalNullable[int],
+        FieldMetadata(query=QueryParamMetadata(style="form", explode=True)),
+    ] = UNSET
+    r"""Refuse sizing if its own credit cost changed since balance was read."""
+
+    expected_rows: Annotated[
+        OptionalNullable[int],
+        FieldMetadata(query=QueryParamMetadata(style="form", explode=True)),
+    ] = UNSET
+    r"""Refuse download if the count changed since preview."""
+
+    expected_credit_cost: Annotated[
+        OptionalNullable[int],
+        FieldMetadata(query=QueryParamMetadata(style="form", explode=True)),
+    ] = UNSET
+    r"""Refuse download if the credit cost changed since preview."""
+
     zip_code: Annotated[
         OptionalNullable[str],
         FieldMetadata(query=QueryParamMetadata(style="form", explode=True)),
@@ -192,7 +227,7 @@ class ExportPermitsRequest(BaseModel):
         OptionalNullable[bool],
         FieldMetadata(query=QueryParamMetadata(style="form", explode=True)),
     ] = UNSET
-    r"""true = owner-filed permits only (no contractor on record, owner name present — often DIY/homeowner leads, though for feeds without contractor capture the owner may be a builder/institution); false = permits that have a contractor"""
+    r"""true selects records with no linked contractor and a recorded owner name, using source contractor coverage checks; false selects records with a linked contractor. This filter does not verify who filed, homeowner status or purchase intent."""
 
     jurisdiction: Annotated[
         OptionalNullable[str],
@@ -252,9 +287,16 @@ class ExportPermitsRequest(BaseModel):
     r"""Alias of `date_before`."""
 
     @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
     def serialize_model(self, handler):
         optional_fields = set(
             [
+                "preview",
+                "expected_preview_credit_cost",
+                "expected_rows",
+                "expected_credit_cost",
                 "zip_code",
                 "city",
                 "state",
@@ -291,6 +333,9 @@ class ExportPermitsRequest(BaseModel):
         )
         nullable_fields = set(
             [
+                "expected_preview_credit_cost",
+                "expected_rows",
+                "expected_credit_cost",
                 "zip_code",
                 "city",
                 "state",
@@ -323,11 +368,15 @@ class ExportPermitsRequest(BaseModel):
                 "end_date",
             ]
         )
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
         serialized = handler(self)
         m = {}
 
         for n, f in type(self).model_fields.items():
-            k = f.alias or n
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
             val = serialized.get(k, serialized.get(n))
             is_nullable_and_explicitly_set = (
                 k in nullable_fields
@@ -343,3 +392,64 @@ class ExportPermitsRequest(BaseModel):
                     m[k] = val
 
         return m
+
+
+class ExportPreviewTypedDict(TypedDict):
+    r"""Successful Response"""
+
+    record_count: int
+    limit: int
+    credit_cost: int
+    truncated: bool
+    preview_credit_cost: int
+    available_credits: Nullable[int]
+    download_available: bool
+
+
+class ExportPreview(BaseModel):
+    r"""Successful Response"""
+
+    record_count: int
+
+    limit: int
+
+    credit_cost: int
+
+    truncated: bool
+
+    preview_credit_cost: int
+
+    available_credits: Nullable[int]
+
+    download_available: bool
+
+    @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
+    def serialize_model(self, handler):
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
+        serialized = handler(self)
+        m = {}
+
+        for n, f in type(self).model_fields.items():
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
+            val = serialized.get(k, serialized.get(n))
+
+            if val != UNSET_SENTINEL:
+                m[k] = val
+
+        return m
+
+
+ExportPermitsResponseTypedDict = TypeAliasType(
+    "ExportPermitsResponseTypedDict", Union[ExportPreviewTypedDict, str]
+)
+
+
+ExportPermitsResponse = TypeAliasType(
+    "ExportPermitsResponse", Union[ExportPreview, str]
+)

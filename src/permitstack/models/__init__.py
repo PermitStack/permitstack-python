@@ -5,9 +5,42 @@ from typing import Any, TYPE_CHECKING
 from permitstack.utils.dynamic_imports import lazy_getattr, lazy_dir
 
 if TYPE_CHECKING:
+    from .app_api_certificates_sourcecoverage import (
+        AppAPICertificatesSourceCoverage,
+        AppAPICertificatesSourceCoverageTypedDict,
+    )
+    from .app_api_inspections_sourcecoverage import (
+        AppAPIInspectionsSourceCoverage,
+        AppAPIInspectionsSourceCoverageTypedDict,
+    )
+    from .app_api_pipeline_sourcecoverage import (
+        AppAPIPipelineSourceCoverage,
+        AppAPIPipelineSourceCoverageTypedDict,
+    )
+    from .app_api_violations_sourcecoverage import (
+        AppAPIViolationsSourceCoverage,
+        AppAPIViolationsSourceCoverageTypedDict,
+    )
     from .battery_retrofit_candidatesop import (
         BatteryRetrofitCandidatesRequest,
         BatteryRetrofitCandidatesRequestTypedDict,
+    )
+    from .casedetail import CaseDetail, CaseDetailTypedDict
+    from .casesearchresponse import CaseSearchResponse, CaseSearchResponseTypedDict
+    from .casesummary import CaseSummary, CaseSummaryTypedDict
+    from .certificate_coverageop import (
+        CertificateCoverageRequest,
+        CertificateCoverageRequestTypedDict,
+    )
+    from .certificatedetail import CertificateDetail, CertificateDetailTypedDict
+    from .certificatesearchresponse import (
+        CertificateSearchResponse,
+        CertificateSearchResponseTypedDict,
+    )
+    from .certificatesummary import CertificateSummary, CertificateSummaryTypedDict
+    from .contractorlicensesresponse import (
+        ContractorLicensesResponse,
+        ContractorLicensesResponseTypedDict,
     )
     from .contractorprofile import ContractorProfile, ContractorProfileTypedDict
     from .contractorsearchresponse import (
@@ -16,14 +49,40 @@ if TYPE_CHECKING:
     )
     from .contractorsummary import ContractorSummary, ContractorSummaryTypedDict
     from .coverageconfidence import CoverageConfidence, CoverageConfidenceTypedDict
+    from .decisiondetail import DecisionDetail, DecisionDetailTypedDict
+    from .decisionsearchresponse import (
+        DecisionSearchResponse,
+        DecisionSearchResponseTypedDict,
+    )
+    from .decisionsummary import DecisionSummary, DecisionSummaryTypedDict
     from .delete_webhookop import DeleteWebhookRequest, DeleteWebhookRequestTypedDict
-    from .export_permitsop import ExportPermitsRequest, ExportPermitsRequestTypedDict
+    from .export_permitsop import (
+        ExportPermitsRequest,
+        ExportPermitsRequestTypedDict,
+        ExportPermitsResponse,
+        ExportPermitsResponseTypedDict,
+        ExportPreview,
+        ExportPreviewTypedDict,
+    )
     from .featurelocked_error import Detail, DetailTypedDict, Error
+    from .get_caseop import GetCaseRequest, GetCaseRequestTypedDict
+    from .get_certificateop import GetCertificateRequest, GetCertificateRequestTypedDict
+    from .get_contractor_licensesop import (
+        GetContractorLicensesRequest,
+        GetContractorLicensesRequestTypedDict,
+    )
     from .get_contractor_permitsop import (
         GetContractorPermitsRequest,
         GetContractorPermitsRequestTypedDict,
     )
     from .get_contractorop import GetContractorRequest, GetContractorRequestTypedDict
+    from .get_permit_inspectionsop import (
+        GetPermitInspectionsRequest,
+        GetPermitInspectionsRequestTypedDict,
+        GetPermitInspectionsResult,
+        GetPermitInspectionsSummaries,
+        GetPermitInspectionsUpcoming,
+    )
     from .get_permitop import GetPermitRequest, GetPermitRequestTypedDict
     from .get_permits_by_addressop import (
         GetPermitsByAddressRequest,
@@ -37,6 +96,7 @@ if TYPE_CHECKING:
         GetPropertyHistoryRequest,
         GetPropertyHistoryRequestTypedDict,
     )
+    from .get_violationop import GetViolationRequest, GetViolationRequestTypedDict
     from .get_webhook_deliveriesop import (
         GetWebhookDeliveriesRequest,
         GetWebhookDeliveriesRequestTypedDict,
@@ -46,14 +106,31 @@ if TYPE_CHECKING:
         GetWebhookSecretRequestTypedDict,
     )
     from .hint import Hint, HintTypedDict
+    from .inspection_coverageop import (
+        InspectionCoverageRequest,
+        InspectionCoverageRequestTypedDict,
+    )
+    from .inspectionsearchresponse import (
+        InspectionSearchResponse,
+        InspectionSearchResponseTypedDict,
+    )
+    from .inspectionsummary import InspectionSummary, InspectionSummaryTypedDict
     from .jurisdictioncoverage import (
         JurisdictionCoverage,
         JurisdictionCoverageTypedDict,
     )
+    from .licenselookupresponse import (
+        LicenseLookupResponse,
+        LicenseLookupResponseTypedDict,
+    )
+    from .licenserecord import LicenseRecord, LicenseRecordTypedDict
+    from .linkedcontractor import LinkedContractor, LinkedContractorTypedDict
+    from .linkedpermit import LinkedPermit, LinkedPermitTypedDict
     from .list_permit_eventsop import (
         ListPermitEventsRequest,
         ListPermitEventsRequestTypedDict,
     )
+    from .lookup_licenseop import LookupLicenseRequest, LookupLicenseRequestTypedDict
     from .metrics_citiesop import MetricsCitiesRequest, MetricsCitiesRequestTypedDict
     from .metrics_currentop import MetricsCurrentRequest, MetricsCurrentRequestTypedDict
     from .metrics_monthlyop import MetricsMonthlyRequest, MetricsMonthlyRequestTypedDict
@@ -70,6 +147,10 @@ if TYPE_CHECKING:
         PermitEventsResponse,
         PermitEventsResponseTypedDict,
     )
+    from .permitinspectionsresponse import (
+        PermitInspectionsResponse,
+        PermitInspectionsResponseTypedDict,
+    )
     from .permitsearchresponse import (
         PermitSearchResponse,
         PermitSearchResponseTypedDict,
@@ -80,6 +161,11 @@ if TYPE_CHECKING:
         PermitSummaryCategory,
         PermitSummaryStatus,
         PermitSummaryTypedDict,
+    )
+    from .pipeline_coverageop import (
+        Dataset,
+        PipelineCoverageRequest,
+        PipelineCoverageRequestTypedDict,
     )
     from .propertyhistoryresponse import (
         PropertyHistoryResponse,
@@ -94,15 +180,55 @@ if TYPE_CHECKING:
         RotateWebhookSecretRequest,
         RotateWebhookSecretRequestTypedDict,
     )
+    from .search_casesop import (
+        CaseType,
+        SearchCasesRequest,
+        SearchCasesRequestTypedDict,
+        SearchCasesStatus,
+    )
+    from .search_certificatesop import (
+        CertificateStatus,
+        CoType,
+        Kind,
+        Renewals,
+        SearchCertificatesRequest,
+        SearchCertificatesRequestTypedDict,
+    )
     from .search_contractorsop import (
         SearchContractorsRequest,
         SearchContractorsRequestTypedDict,
     )
+    from .search_decisionsop import (
+        LandUse,
+        LandUseType,
+        Outcome,
+        SearchDecisionsRequest,
+        SearchDecisionsRequestTypedDict,
+    )
+    from .search_inspectionsop import (
+        InspectionType,
+        Scope,
+        SearchInspectionsRequest,
+        SearchInspectionsRequestTypedDict,
+        SearchInspectionsResult,
+        SearchInspectionsSummaries,
+        SearchInspectionsUpcoming,
+        Trade,
+    )
     from .search_permitsop import SearchPermitsRequest, SearchPermitsRequestTypedDict
+    from .search_violationsop import (
+        RecordKind,
+        SearchViolationsCategory,
+        SearchViolationsRequest,
+        SearchViolationsRequestTypedDict,
+        SearchViolationsStatus,
+    )
     from .security import Security, SecurityTypedDict
+    from .sync_deletionsop import SyncDeletionsRequest, SyncDeletionsRequestTypedDict
     from .sync_permitsop import SyncPermitsRequest, SyncPermitsRequestTypedDict
     from .system_ageop import SystemAgeRequest, SystemAgeRequestTypedDict
     from .test_webhookop import TestWebhookRequest, TestWebhookRequestTypedDict
+    from .twinrecord import TwinRecord, TwinRecordTypedDict
     from .update_webhookop import UpdateWebhookRequest, UpdateWebhookRequestTypedDict
     from .validationerror import (
         Context,
@@ -112,13 +238,59 @@ if TYPE_CHECKING:
         ValidationError,
         ValidationErrorTypedDict,
     )
+    from .violation_coverageop import (
+        ViolationCoverageRequest,
+        ViolationCoverageRequestTypedDict,
+    )
+    from .violationdetail import (
+        ViolationDetail,
+        ViolationDetailNotCounted,
+        ViolationDetailTypedDict,
+    )
+    from .violationsearchresponse import (
+        ViolationSearchResponse,
+        ViolationSearchResponseTypedDict,
+    )
+    from .violationsummary import (
+        ViolationSummary,
+        ViolationSummaryNotCounted,
+        ViolationSummaryTypedDict,
+    )
+    from .voterow import VoteRow, VoteRowTypedDict
     from .webhookcreate import WebhookCreate, WebhookCreateTypedDict
 
 __all__ = [
+    "AppAPICertificatesSourceCoverage",
+    "AppAPICertificatesSourceCoverageTypedDict",
+    "AppAPIInspectionsSourceCoverage",
+    "AppAPIInspectionsSourceCoverageTypedDict",
+    "AppAPIPipelineSourceCoverage",
+    "AppAPIPipelineSourceCoverageTypedDict",
+    "AppAPIViolationsSourceCoverage",
+    "AppAPIViolationsSourceCoverageTypedDict",
     "BatteryRetrofitCandidatesRequest",
     "BatteryRetrofitCandidatesRequestTypedDict",
+    "CaseDetail",
+    "CaseDetailTypedDict",
+    "CaseSearchResponse",
+    "CaseSearchResponseTypedDict",
+    "CaseSummary",
+    "CaseSummaryTypedDict",
+    "CaseType",
+    "CertificateCoverageRequest",
+    "CertificateCoverageRequestTypedDict",
+    "CertificateDetail",
+    "CertificateDetailTypedDict",
+    "CertificateSearchResponse",
+    "CertificateSearchResponseTypedDict",
+    "CertificateStatus",
+    "CertificateSummary",
+    "CertificateSummaryTypedDict",
+    "CoType",
     "Context",
     "ContextTypedDict",
+    "ContractorLicensesResponse",
+    "ContractorLicensesResponseTypedDict",
     "ContractorProfile",
     "ContractorProfileTypedDict",
     "ContractorSearchResponse",
@@ -127,6 +299,13 @@ __all__ = [
     "ContractorSummaryTypedDict",
     "CoverageConfidence",
     "CoverageConfidenceTypedDict",
+    "Dataset",
+    "DecisionDetail",
+    "DecisionDetailTypedDict",
+    "DecisionSearchResponse",
+    "DecisionSearchResponseTypedDict",
+    "DecisionSummary",
+    "DecisionSummaryTypedDict",
     "DeleteWebhookRequest",
     "DeleteWebhookRequestTypedDict",
     "Detail",
@@ -134,10 +313,25 @@ __all__ = [
     "Error",
     "ExportPermitsRequest",
     "ExportPermitsRequestTypedDict",
+    "ExportPermitsResponse",
+    "ExportPermitsResponseTypedDict",
+    "ExportPreview",
+    "ExportPreviewTypedDict",
+    "GetCaseRequest",
+    "GetCaseRequestTypedDict",
+    "GetCertificateRequest",
+    "GetCertificateRequestTypedDict",
+    "GetContractorLicensesRequest",
+    "GetContractorLicensesRequestTypedDict",
     "GetContractorPermitsRequest",
     "GetContractorPermitsRequestTypedDict",
     "GetContractorRequest",
     "GetContractorRequestTypedDict",
+    "GetPermitInspectionsRequest",
+    "GetPermitInspectionsRequestTypedDict",
+    "GetPermitInspectionsResult",
+    "GetPermitInspectionsSummaries",
+    "GetPermitInspectionsUpcoming",
     "GetPermitRequest",
     "GetPermitRequestTypedDict",
     "GetPermitsByAddressRequest",
@@ -146,18 +340,40 @@ __all__ = [
     "GetPropertyByParcelRequestTypedDict",
     "GetPropertyHistoryRequest",
     "GetPropertyHistoryRequestTypedDict",
+    "GetViolationRequest",
+    "GetViolationRequestTypedDict",
     "GetWebhookDeliveriesRequest",
     "GetWebhookDeliveriesRequestTypedDict",
     "GetWebhookSecretRequest",
     "GetWebhookSecretRequestTypedDict",
     "Hint",
     "HintTypedDict",
+    "InspectionCoverageRequest",
+    "InspectionCoverageRequestTypedDict",
+    "InspectionSearchResponse",
+    "InspectionSearchResponseTypedDict",
+    "InspectionSummary",
+    "InspectionSummaryTypedDict",
+    "InspectionType",
     "JurisdictionCoverage",
     "JurisdictionCoverageTypedDict",
+    "Kind",
+    "LandUse",
+    "LandUseType",
+    "LicenseLookupResponse",
+    "LicenseLookupResponseTypedDict",
+    "LicenseRecord",
+    "LicenseRecordTypedDict",
+    "LinkedContractor",
+    "LinkedContractorTypedDict",
+    "LinkedPermit",
+    "LinkedPermitTypedDict",
     "ListPermitEventsRequest",
     "ListPermitEventsRequestTypedDict",
     "Loc",
     "LocTypedDict",
+    "LookupLicenseRequest",
+    "LookupLicenseRequestTypedDict",
     "MetricsCitiesRequest",
     "MetricsCitiesRequestTypedDict",
     "MetricsCurrentRequest",
@@ -166,6 +382,7 @@ __all__ = [
     "MetricsMonthlyRequestTypedDict",
     "OrphanRecoveryRequest",
     "OrphanRecoveryRequestTypedDict",
+    "Outcome",
     "PermitDetail",
     "PermitDetailCategory",
     "PermitDetailStatus",
@@ -176,6 +393,8 @@ __all__ = [
     "PermitEventOutTypedDict",
     "PermitEventsResponse",
     "PermitEventsResponseTypedDict",
+    "PermitInspectionsResponse",
+    "PermitInspectionsResponseTypedDict",
     "PermitSearchResponse",
     "PermitSearchResponseTypedDict",
     "PermitStatus",
@@ -183,6 +402,8 @@ __all__ = [
     "PermitSummaryCategory",
     "PermitSummaryStatus",
     "PermitSummaryTypedDict",
+    "PipelineCoverageRequest",
+    "PipelineCoverageRequestTypedDict",
     "PropertyHistoryResponse",
     "PropertyHistoryResponseTypedDict",
     "PropertyQuery",
@@ -192,33 +413,93 @@ __all__ = [
     "PropertySummary",
     "PropertySummaryTypedDict",
     "PropertyType",
+    "RecordKind",
+    "Renewals",
     "ReroofDueRequest",
     "ReroofDueRequestTypedDict",
     "RotateWebhookSecretRequest",
     "RotateWebhookSecretRequestTypedDict",
+    "Scope",
+    "SearchCasesRequest",
+    "SearchCasesRequestTypedDict",
+    "SearchCasesStatus",
+    "SearchCertificatesRequest",
+    "SearchCertificatesRequestTypedDict",
     "SearchContractorsRequest",
     "SearchContractorsRequestTypedDict",
+    "SearchDecisionsRequest",
+    "SearchDecisionsRequestTypedDict",
+    "SearchInspectionsRequest",
+    "SearchInspectionsRequestTypedDict",
+    "SearchInspectionsResult",
+    "SearchInspectionsSummaries",
+    "SearchInspectionsUpcoming",
     "SearchPermitsRequest",
     "SearchPermitsRequestTypedDict",
+    "SearchViolationsCategory",
+    "SearchViolationsRequest",
+    "SearchViolationsRequestTypedDict",
+    "SearchViolationsStatus",
     "Security",
     "SecurityTypedDict",
+    "SyncDeletionsRequest",
+    "SyncDeletionsRequestTypedDict",
     "SyncPermitsRequest",
     "SyncPermitsRequestTypedDict",
     "SystemAgeRequest",
     "SystemAgeRequestTypedDict",
     "TestWebhookRequest",
     "TestWebhookRequestTypedDict",
+    "Trade",
+    "TwinRecord",
+    "TwinRecordTypedDict",
     "UpdateWebhookRequest",
     "UpdateWebhookRequestTypedDict",
     "ValidationError",
     "ValidationErrorTypedDict",
+    "ViolationCoverageRequest",
+    "ViolationCoverageRequestTypedDict",
+    "ViolationDetail",
+    "ViolationDetailNotCounted",
+    "ViolationDetailTypedDict",
+    "ViolationSearchResponse",
+    "ViolationSearchResponseTypedDict",
+    "ViolationSummary",
+    "ViolationSummaryNotCounted",
+    "ViolationSummaryTypedDict",
+    "VoteRow",
+    "VoteRowTypedDict",
     "WebhookCreate",
     "WebhookCreateTypedDict",
 ]
 
 _dynamic_imports: dict[str, str] = {
+    "AppAPICertificatesSourceCoverage": ".app_api_certificates_sourcecoverage",
+    "AppAPICertificatesSourceCoverageTypedDict": ".app_api_certificates_sourcecoverage",
+    "AppAPIInspectionsSourceCoverage": ".app_api_inspections_sourcecoverage",
+    "AppAPIInspectionsSourceCoverageTypedDict": ".app_api_inspections_sourcecoverage",
+    "AppAPIPipelineSourceCoverage": ".app_api_pipeline_sourcecoverage",
+    "AppAPIPipelineSourceCoverageTypedDict": ".app_api_pipeline_sourcecoverage",
+    "AppAPIViolationsSourceCoverage": ".app_api_violations_sourcecoverage",
+    "AppAPIViolationsSourceCoverageTypedDict": ".app_api_violations_sourcecoverage",
     "BatteryRetrofitCandidatesRequest": ".battery_retrofit_candidatesop",
     "BatteryRetrofitCandidatesRequestTypedDict": ".battery_retrofit_candidatesop",
+    "CaseDetail": ".casedetail",
+    "CaseDetailTypedDict": ".casedetail",
+    "CaseSearchResponse": ".casesearchresponse",
+    "CaseSearchResponseTypedDict": ".casesearchresponse",
+    "CaseSummary": ".casesummary",
+    "CaseSummaryTypedDict": ".casesummary",
+    "CertificateCoverageRequest": ".certificate_coverageop",
+    "CertificateCoverageRequestTypedDict": ".certificate_coverageop",
+    "CertificateDetail": ".certificatedetail",
+    "CertificateDetailTypedDict": ".certificatedetail",
+    "CertificateSearchResponse": ".certificatesearchresponse",
+    "CertificateSearchResponseTypedDict": ".certificatesearchresponse",
+    "CertificateSummary": ".certificatesummary",
+    "CertificateSummaryTypedDict": ".certificatesummary",
+    "ContractorLicensesResponse": ".contractorlicensesresponse",
+    "ContractorLicensesResponseTypedDict": ".contractorlicensesresponse",
     "ContractorProfile": ".contractorprofile",
     "ContractorProfileTypedDict": ".contractorprofile",
     "ContractorSearchResponse": ".contractorsearchresponse",
@@ -227,17 +508,38 @@ _dynamic_imports: dict[str, str] = {
     "ContractorSummaryTypedDict": ".contractorsummary",
     "CoverageConfidence": ".coverageconfidence",
     "CoverageConfidenceTypedDict": ".coverageconfidence",
+    "DecisionDetail": ".decisiondetail",
+    "DecisionDetailTypedDict": ".decisiondetail",
+    "DecisionSearchResponse": ".decisionsearchresponse",
+    "DecisionSearchResponseTypedDict": ".decisionsearchresponse",
+    "DecisionSummary": ".decisionsummary",
+    "DecisionSummaryTypedDict": ".decisionsummary",
     "DeleteWebhookRequest": ".delete_webhookop",
     "DeleteWebhookRequestTypedDict": ".delete_webhookop",
     "ExportPermitsRequest": ".export_permitsop",
     "ExportPermitsRequestTypedDict": ".export_permitsop",
+    "ExportPermitsResponse": ".export_permitsop",
+    "ExportPermitsResponseTypedDict": ".export_permitsop",
+    "ExportPreview": ".export_permitsop",
+    "ExportPreviewTypedDict": ".export_permitsop",
     "Detail": ".featurelocked_error",
     "DetailTypedDict": ".featurelocked_error",
     "Error": ".featurelocked_error",
+    "GetCaseRequest": ".get_caseop",
+    "GetCaseRequestTypedDict": ".get_caseop",
+    "GetCertificateRequest": ".get_certificateop",
+    "GetCertificateRequestTypedDict": ".get_certificateop",
+    "GetContractorLicensesRequest": ".get_contractor_licensesop",
+    "GetContractorLicensesRequestTypedDict": ".get_contractor_licensesop",
     "GetContractorPermitsRequest": ".get_contractor_permitsop",
     "GetContractorPermitsRequestTypedDict": ".get_contractor_permitsop",
     "GetContractorRequest": ".get_contractorop",
     "GetContractorRequestTypedDict": ".get_contractorop",
+    "GetPermitInspectionsRequest": ".get_permit_inspectionsop",
+    "GetPermitInspectionsRequestTypedDict": ".get_permit_inspectionsop",
+    "GetPermitInspectionsResult": ".get_permit_inspectionsop",
+    "GetPermitInspectionsSummaries": ".get_permit_inspectionsop",
+    "GetPermitInspectionsUpcoming": ".get_permit_inspectionsop",
     "GetPermitRequest": ".get_permitop",
     "GetPermitRequestTypedDict": ".get_permitop",
     "GetPermitsByAddressRequest": ".get_permits_by_addressop",
@@ -246,16 +548,34 @@ _dynamic_imports: dict[str, str] = {
     "GetPropertyByParcelRequestTypedDict": ".get_property_by_parcelop",
     "GetPropertyHistoryRequest": ".get_property_historyop",
     "GetPropertyHistoryRequestTypedDict": ".get_property_historyop",
+    "GetViolationRequest": ".get_violationop",
+    "GetViolationRequestTypedDict": ".get_violationop",
     "GetWebhookDeliveriesRequest": ".get_webhook_deliveriesop",
     "GetWebhookDeliveriesRequestTypedDict": ".get_webhook_deliveriesop",
     "GetWebhookSecretRequest": ".get_webhook_secretop",
     "GetWebhookSecretRequestTypedDict": ".get_webhook_secretop",
     "Hint": ".hint",
     "HintTypedDict": ".hint",
+    "InspectionCoverageRequest": ".inspection_coverageop",
+    "InspectionCoverageRequestTypedDict": ".inspection_coverageop",
+    "InspectionSearchResponse": ".inspectionsearchresponse",
+    "InspectionSearchResponseTypedDict": ".inspectionsearchresponse",
+    "InspectionSummary": ".inspectionsummary",
+    "InspectionSummaryTypedDict": ".inspectionsummary",
     "JurisdictionCoverage": ".jurisdictioncoverage",
     "JurisdictionCoverageTypedDict": ".jurisdictioncoverage",
+    "LicenseLookupResponse": ".licenselookupresponse",
+    "LicenseLookupResponseTypedDict": ".licenselookupresponse",
+    "LicenseRecord": ".licenserecord",
+    "LicenseRecordTypedDict": ".licenserecord",
+    "LinkedContractor": ".linkedcontractor",
+    "LinkedContractorTypedDict": ".linkedcontractor",
+    "LinkedPermit": ".linkedpermit",
+    "LinkedPermitTypedDict": ".linkedpermit",
     "ListPermitEventsRequest": ".list_permit_eventsop",
     "ListPermitEventsRequestTypedDict": ".list_permit_eventsop",
+    "LookupLicenseRequest": ".lookup_licenseop",
+    "LookupLicenseRequestTypedDict": ".lookup_licenseop",
     "MetricsCitiesRequest": ".metrics_citiesop",
     "MetricsCitiesRequestTypedDict": ".metrics_citiesop",
     "MetricsCurrentRequest": ".metrics_currentop",
@@ -274,6 +594,8 @@ _dynamic_imports: dict[str, str] = {
     "PermitEventOutTypedDict": ".permiteventout",
     "PermitEventsResponse": ".permiteventsresponse",
     "PermitEventsResponseTypedDict": ".permiteventsresponse",
+    "PermitInspectionsResponse": ".permitinspectionsresponse",
+    "PermitInspectionsResponseTypedDict": ".permitinspectionsresponse",
     "PermitSearchResponse": ".permitsearchresponse",
     "PermitSearchResponseTypedDict": ".permitsearchresponse",
     "PermitStatus": ".permitstatus",
@@ -281,6 +603,9 @@ _dynamic_imports: dict[str, str] = {
     "PermitSummaryCategory": ".permitsummary",
     "PermitSummaryStatus": ".permitsummary",
     "PermitSummaryTypedDict": ".permitsummary",
+    "Dataset": ".pipeline_coverageop",
+    "PipelineCoverageRequest": ".pipeline_coverageop",
+    "PipelineCoverageRequestTypedDict": ".pipeline_coverageop",
     "PropertyHistoryResponse": ".propertyhistoryresponse",
     "PropertyHistoryResponseTypedDict": ".propertyhistoryresponse",
     "PropertyQuery": ".propertyquery",
@@ -294,18 +619,50 @@ _dynamic_imports: dict[str, str] = {
     "ReroofDueRequestTypedDict": ".reroof_dueop",
     "RotateWebhookSecretRequest": ".rotate_webhook_secretop",
     "RotateWebhookSecretRequestTypedDict": ".rotate_webhook_secretop",
+    "CaseType": ".search_casesop",
+    "SearchCasesRequest": ".search_casesop",
+    "SearchCasesRequestTypedDict": ".search_casesop",
+    "SearchCasesStatus": ".search_casesop",
+    "CertificateStatus": ".search_certificatesop",
+    "CoType": ".search_certificatesop",
+    "Kind": ".search_certificatesop",
+    "Renewals": ".search_certificatesop",
+    "SearchCertificatesRequest": ".search_certificatesop",
+    "SearchCertificatesRequestTypedDict": ".search_certificatesop",
     "SearchContractorsRequest": ".search_contractorsop",
     "SearchContractorsRequestTypedDict": ".search_contractorsop",
+    "LandUse": ".search_decisionsop",
+    "LandUseType": ".search_decisionsop",
+    "Outcome": ".search_decisionsop",
+    "SearchDecisionsRequest": ".search_decisionsop",
+    "SearchDecisionsRequestTypedDict": ".search_decisionsop",
+    "InspectionType": ".search_inspectionsop",
+    "Scope": ".search_inspectionsop",
+    "SearchInspectionsRequest": ".search_inspectionsop",
+    "SearchInspectionsRequestTypedDict": ".search_inspectionsop",
+    "SearchInspectionsResult": ".search_inspectionsop",
+    "SearchInspectionsSummaries": ".search_inspectionsop",
+    "SearchInspectionsUpcoming": ".search_inspectionsop",
+    "Trade": ".search_inspectionsop",
     "SearchPermitsRequest": ".search_permitsop",
     "SearchPermitsRequestTypedDict": ".search_permitsop",
+    "RecordKind": ".search_violationsop",
+    "SearchViolationsCategory": ".search_violationsop",
+    "SearchViolationsRequest": ".search_violationsop",
+    "SearchViolationsRequestTypedDict": ".search_violationsop",
+    "SearchViolationsStatus": ".search_violationsop",
     "Security": ".security",
     "SecurityTypedDict": ".security",
+    "SyncDeletionsRequest": ".sync_deletionsop",
+    "SyncDeletionsRequestTypedDict": ".sync_deletionsop",
     "SyncPermitsRequest": ".sync_permitsop",
     "SyncPermitsRequestTypedDict": ".sync_permitsop",
     "SystemAgeRequest": ".system_ageop",
     "SystemAgeRequestTypedDict": ".system_ageop",
     "TestWebhookRequest": ".test_webhookop",
     "TestWebhookRequestTypedDict": ".test_webhookop",
+    "TwinRecord": ".twinrecord",
+    "TwinRecordTypedDict": ".twinrecord",
     "UpdateWebhookRequest": ".update_webhookop",
     "UpdateWebhookRequestTypedDict": ".update_webhookop",
     "Context": ".validationerror",
@@ -314,6 +671,18 @@ _dynamic_imports: dict[str, str] = {
     "LocTypedDict": ".validationerror",
     "ValidationError": ".validationerror",
     "ValidationErrorTypedDict": ".validationerror",
+    "ViolationCoverageRequest": ".violation_coverageop",
+    "ViolationCoverageRequestTypedDict": ".violation_coverageop",
+    "ViolationDetail": ".violationdetail",
+    "ViolationDetailNotCounted": ".violationdetail",
+    "ViolationDetailTypedDict": ".violationdetail",
+    "ViolationSearchResponse": ".violationsearchresponse",
+    "ViolationSearchResponseTypedDict": ".violationsearchresponse",
+    "ViolationSummary": ".violationsummary",
+    "ViolationSummaryNotCounted": ".violationsummary",
+    "ViolationSummaryTypedDict": ".violationsummary",
+    "VoteRow": ".voterow",
+    "VoteRowTypedDict": ".voterow",
     "WebhookCreate": ".webhookcreate",
     "WebhookCreateTypedDict": ".webhookcreate",
 }

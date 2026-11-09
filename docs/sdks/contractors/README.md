@@ -14,6 +14,8 @@ Search contractors and see their permit history
 
 Search contractors by name, location, or specialty, ranked by activity score.
 
+Record credits: when there is no active plan entitlement, one credit is charged per returned record, with a one-credit minimum for successful empty data responses. Property responses count their permits. CSV sizing previews cost 0 credits and share the per-key 60/minute request budget. Credit accounts cannot receive owner or contractor contact fields. An empty or expired wallet returns 402 with a pack URL before the data query. Concurrent requests for the same wallet can return 409; retry after one second. A final JSON page may overdraw once; the next purchase first covers that debt. CSV downloads are capped at the remaining credit balance.
+
 ### Example Usage
 
 <!-- UsageSnippet language="python" operationID="search_contractors" method="get" path="/v1/contractors/search" -->
@@ -23,7 +25,7 @@ from permitstack import Permitstack
 
 
 with Permitstack(
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.contractors.search_contractors(sort="score", page=1, per_page=25)
@@ -66,10 +68,12 @@ with Permitstack(
 
 Get a contractor's full profile with permit stats.
 
-`phone` and `email` are contractor contact fields gated to the Developer plan and up
-(see /v1/billing/plans for current pricing); on free/indie/hobbyist they return null.
-`name`, `license_number`, `specialties`, `city`/`state`/`address`, and the stats are
-available on all plans.
+`phone`, `email` and the street `address` are contractor contact fields gated to the
+Developer plan and up (see /v1/billing/plans for current pricing); on free/indie/hobbyist
+they return null and `locked_fields` names them. `name`, `license_number`, `specialties`,
+`city`/`state`/`zip_code`, and the stats are available on all plans.
+
+Record credits: when there is no active plan entitlement, one credit is charged per returned record, with a one-credit minimum for successful empty data responses. Property responses count their permits. CSV sizing previews cost 0 credits and share the per-key 60/minute request budget. Credit accounts cannot receive owner or contractor contact fields. An empty or expired wallet returns 402 with a pack URL before the data query. Concurrent requests for the same wallet can return 409; retry after one second. A final JSON page may overdraw once; the next purchase first covers that debt. CSV downloads are capped at the remaining credit balance.
 
 ### Example Usage
 
@@ -80,7 +84,7 @@ from permitstack import Permitstack
 
 
 with Permitstack(
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.contractors.get_contractor(contractor_id="d886f7c0-9af0-429f-a2d4-dfe6f2f526ae")
@@ -111,7 +115,18 @@ with Permitstack(
 
 ## get_contractor_permits
 
-Get all permits associated with a contractor.
+Search a page of held permit records linked to a contractor. Source coverage,
+available names and contractor matching affect results; these records are not
+a complete project history or proof of completed work.
+
+Free keys created after the grandfathering cutoff (free_new) see only their recent
+window, exactly as on /v1/permits/search and /v1/property/history, and the page is
+capped at their tier's max_per_page. Paid and grandfathered (free_legacy) keys see the
+held history without that date restriction, subject to pagination and coverage.
+The window is stated in the X-PermitStack-Date-Window-*
+headers, the same additive signal property history uses.
+
+Record credits: when there is no active plan entitlement, one credit is charged per returned record, with a one-credit minimum for successful empty data responses. Property responses count their permits. CSV sizing previews cost 0 credits and share the per-key 60/minute request budget. Credit accounts cannot receive owner or contractor contact fields. An empty or expired wallet returns 402 with a pack URL before the data query. Concurrent requests for the same wallet can return 409; retry after one second. A final JSON page may overdraw once; the next purchase first covers that debt. CSV downloads are capped at the remaining credit balance.
 
 ### Example Usage
 
@@ -122,7 +137,7 @@ from permitstack import Permitstack
 
 
 with Permitstack(
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.contractors.get_contractor_permits(contractor_id="a9c0dbb7-1080-46cd-85f9-7abfb02d5914", page=1, per_page=25)

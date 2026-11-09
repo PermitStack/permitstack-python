@@ -7,7 +7,10 @@ from permitstack.types import (
     OptionalNullable,
     UNSET,
     UNSET_SENTINEL,
+    current_exclude_none,
+    serialize_with_info,
 )
+from permitstack.types.basemodel import current_filtered_dump
 from pydantic import model_serializer
 from typing import Optional
 from typing_extensions import NotRequired, TypedDict
@@ -16,9 +19,11 @@ from typing_extensions import NotRequired, TypedDict
 class PropertySignalsTypedDict(TypedDict):
     r"""Boolean/scalar rollups useful for underwriting, valuation and diligence.
 
-    Derived from permit category + tags + offline enrichment across every
-    permit matched at the address. Dates are the most-recent permit of that
-    kind (ISO yyyy-mm-dd) so you can reason about roof/solar/pool age.
+    Derived from category, tags and enrichment on held matches within the plan's
+    history window. Dates prefer issue, then filing, then completion date where
+    available (ISO yyyy-mm-dd). They are permit-date proxies, not verified
+    installation dates or current equipment condition. Missing records and
+    classification errors can affect these signals.
     """
 
     has_solar: NotRequired[bool]
@@ -43,9 +48,11 @@ class PropertySignalsTypedDict(TypedDict):
 class PropertySignals(BaseModel):
     r"""Boolean/scalar rollups useful for underwriting, valuation and diligence.
 
-    Derived from permit category + tags + offline enrichment across every
-    permit matched at the address. Dates are the most-recent permit of that
-    kind (ISO yyyy-mm-dd) so you can reason about roof/solar/pool age.
+    Derived from category, tags and enrichment on held matches within the plan's
+    history window. Dates prefer issue, then filing, then completion date where
+    available (ISO yyyy-mm-dd). They are permit-date proxies, not verified
+    installation dates or current equipment condition. Missing records and
+    classification errors can affect these signals.
     """
 
     has_solar: Optional[bool] = False
@@ -83,6 +90,9 @@ class PropertySignals(BaseModel):
     last_activity_date: OptionalNullable[str] = UNSET
 
     @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
     def serialize_model(self, handler):
         optional_fields = set(
             [
@@ -116,11 +126,15 @@ class PropertySignals(BaseModel):
                 "last_activity_date",
             ]
         )
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
         serialized = handler(self)
         m = {}
 
         for n, f in type(self).model_fields.items():
-            k = f.alias or n
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
             val = serialized.get(k, serialized.get(n))
             is_nullable_and_explicitly_set = (
                 k in nullable_fields

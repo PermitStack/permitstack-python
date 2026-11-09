@@ -13,7 +13,7 @@ Developer-friendly & type-safe Python SDK specifically catered to leverage *perm
 PermitStack: 
 ## PermitStack Building Permit API
 
-Access 119M+ building permits across 8,000+ U.S. cities in 48 states and DC (902 active data sources including counties and statewide feeds, plus 75 historical archives), drawn from official city and county permit systems and open-data portals and re-ingested nightly for most sources.
+Access 121M+ building permits across 8,000+ U.S. cities in 48 states and DC (905 active data sources including counties and statewide feeds, plus 75 historical archives), drawn from official city and county permit systems and open-data portals and re-ingested nightly for most sources.
 
 ### Getting started
 1. Sign up at [permit-stack.com](https://permit-stack.com/#pricing) for a free API key (100 req/day)
@@ -151,7 +151,7 @@ from permitstack import Permitstack
 
 
 with Permitstack(
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.health.health_check()
@@ -173,7 +173,7 @@ from permitstack import Permitstack
 async def main():
 
     async with Permitstack(
-        api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+        api_key=os.getenv("PERMITSTACK_API_KEY"),
     ) as p_client:
 
         res = await p_client.health.health_check_async()
@@ -203,7 +203,7 @@ from permitstack import Permitstack
 
 
 with Permitstack(
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.health.health_check()
@@ -220,16 +220,51 @@ with Permitstack(
 <details open>
 <summary>Available methods</summary>
 
+### [CertificatesOfOccupancy](docs/sdks/certificatesofoccupancy/README.md)
+
+* [search_certificates](docs/sdks/certificatesofoccupancy/README.md#search_certificates) - Search Certificates
+* [certificate_coverage](docs/sdks/certificatesofoccupancy/README.md#certificate_coverage) - Certificate Coverage
+* [get_certificate](docs/sdks/certificatesofoccupancy/README.md#get_certificate) - Get Certificate
+
+### [CodeViolations](docs/sdks/codeviolations/README.md)
+
+* [search_violations](docs/sdks/codeviolations/README.md#search_violations) - Search Violations
+* [violation_coverage](docs/sdks/codeviolations/README.md#violation_coverage) - Violation Coverage
+* [get_violation](docs/sdks/codeviolations/README.md#get_violation) - Get Violation
+
 ### [Contractors](docs/sdks/contractors/README.md)
 
 * [search_contractors](docs/sdks/contractors/README.md#search_contractors) - Search Contractors
 * [get_contractor](docs/sdks/contractors/README.md#get_contractor) - Get Contractor
 * [get_contractor_permits](docs/sdks/contractors/README.md#get_contractor_permits) - Get Contractor Permits
 
+### [Credits](docs/sdks/credits/README.md)
+
+* [packs](docs/sdks/credits/README.md#packs) - Packs
+* [api_balance](docs/sdks/credits/README.md#api_balance) - Api Balance
+
+### [DevelopmentPipeline](docs/sdks/developmentpipeline/README.md)
+
+* [search_cases](docs/sdks/developmentpipeline/README.md#search_cases) - Search Cases
+* [search_decisions](docs/sdks/developmentpipeline/README.md#search_decisions) - Search Decisions
+* [pipeline_coverage](docs/sdks/developmentpipeline/README.md#pipeline_coverage) - Pipeline Coverage
+* [get_case](docs/sdks/developmentpipeline/README.md#get_case) - Get Case
+
 ### [Health](docs/sdks/health/README.md)
 
 * [health_check](docs/sdks/health/README.md#health_check) - Health Check
 * [public_stats](docs/sdks/health/README.md#public_stats) - Public Stats
+
+### [Inspections](docs/sdks/inspections/README.md)
+
+* [search_inspections](docs/sdks/inspections/README.md#search_inspections) - Search Inspections
+* [inspection_coverage](docs/sdks/inspections/README.md#inspection_coverage) - Inspection Coverage
+* [get_permit_inspections](docs/sdks/inspections/README.md#get_permit_inspections) - Get Permit Inspections
+
+### [Licensing](docs/sdks/licensing/README.md)
+
+* [get_contractor_licenses](docs/sdks/licensing/README.md#get_contractor_licenses) - Get Contractor Licenses
+* [lookup_license](docs/sdks/licensing/README.md#lookup_license) - Lookup License
 
 ### [Metrics](docs/sdks/metrics/README.md)
 
@@ -242,6 +277,7 @@ with Permitstack(
 * [search_permits](docs/sdks/permits/README.md#search_permits) - Search Permits
 * [export_permits](docs/sdks/permits/README.md#export_permits) - Export Permits
 * [sync_permits](docs/sdks/permits/README.md#sync_permits) - Sync Permits
+* [sync_deletions](docs/sdks/permits/README.md#sync_deletions) - Sync Deletions
 * [list_permit_events](docs/sdks/permits/README.md#list_permit_events) - List Permit Events
 * [get_permit](docs/sdks/permits/README.md#get_permit) - Get Permit
 * [get_permits_by_address](docs/sdks/permits/README.md#get_permits_by_address) - Get Permits By Address
@@ -285,7 +321,7 @@ from permitstack.utils import BackoffStrategy, RetryConfig
 
 
 with Permitstack(
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.health.health_check(,
@@ -305,7 +341,7 @@ from permitstack.utils import BackoffStrategy, RetryConfig
 
 with Permitstack(
     retry_config=RetryConfig("backoff", BackoffStrategy(1, 50, 1.1, 100), False),
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.health.health_check()
@@ -337,7 +373,7 @@ from permitstack import Permitstack, errors
 
 
 with Permitstack(
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
     res = None
     try:
@@ -378,7 +414,7 @@ with Permitstack(
 
 
 **Inherit from [`PermitstackError`](./src/permitstack/errors/permitstackerror.py)**:
-* [`FeatureLockedError`](./src/permitstack/errors/featurelockederror.py): Your plan does not include this endpoint, or an option you passed. The body is machine-readable: `error` is `feature_locked`, `feature` names the gate, `upgrade_url` links to the cheapest plan that unlocks it, and `current_tier` is the plan you are on. Status code `403`. Applicable to 11 of 31 methods.*
+* [`FeatureLockedError`](./src/permitstack/errors/featurelockederror.py): Your plan does not include this endpoint, or an option you passed. The body is machine-readable: `error` is `feature_locked`, `feature` names the gate, `upgrade_url` links to the cheapest plan that unlocks it, and `current_tier` is the plan you are on. Status code `403`. Applicable to 15 of 49 methods.*
 * [`ResponseValidationError`](./src/permitstack/errors/responsevalidationerror.py): Type mismatch between the response data and the expected Pydantic model. Provides access to the Pydantic validation error via the `cause` attribute.
 
 </details>
@@ -399,7 +435,7 @@ from permitstack import Permitstack
 
 with Permitstack(
     server_url="https://api.permit-stack.com",
-    api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+    api_key=os.getenv("PERMITSTACK_API_KEY"),
 ) as p_client:
 
     res = p_client.health.health_check()
@@ -518,18 +554,20 @@ from permitstack import Permitstack
 def main():
 
     with Permitstack(
-        api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+        api_key=os.getenv("PERMITSTACK_API_KEY"),
     ) as p_client:
         # Rest of application here...
+        pass
 
 
 # Or when using async:
 async def amain():
 
     async with Permitstack(
-        api_key=os.getenv("PERMITSTACK_API_KEY", ""),
+        api_key=os.getenv("PERMITSTACK_API_KEY"),
     ) as p_client:
         # Rest of application here...
+        pass
 ```
 <!-- End Resource Management [resource-management] -->
 

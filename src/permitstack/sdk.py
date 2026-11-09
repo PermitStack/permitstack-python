@@ -15,8 +15,14 @@ from typing import Any, Callable, Dict, Optional, TYPE_CHECKING, Union, cast
 import weakref
 
 if TYPE_CHECKING:
+    from permitstack.certificates_of_occupancy import CertificatesOfOccupancy
+    from permitstack.code_violations import CodeViolations
     from permitstack.contractors import Contractors
+    from permitstack.credits import Credits
+    from permitstack.development_pipeline import DevelopmentPipeline
     from permitstack.health import Health
+    from permitstack.inspections import Inspections
+    from permitstack.licensing import Licensing
     from permitstack.metrics import Metrics
     from permitstack.permits import Permits
     from permitstack.property_history import PropertyHistory
@@ -27,7 +33,7 @@ class Permitstack(BaseSDK):
     r"""PermitStack:
     ## PermitStack Building Permit API
 
-    Access 119M+ building permits across 8,000+ U.S. cities in 48 states and DC (902 active data sources including counties and statewide feeds, plus 75 historical archives), drawn from official city and county permit systems and open-data portals and re-ingested nightly for most sources.
+    Access 121M+ building permits across 8,000+ U.S. cities in 48 states and DC (905 active data sources including counties and statewide feeds, plus 75 historical archives), drawn from official city and county permit systems and open-data portals and re-ingested nightly for most sources.
 
     ### Getting started
     1. Sign up at [permit-stack.com](https://permit-stack.com/#pricing) for a free API key (100 req/day)
@@ -58,16 +64,40 @@ class Permitstack(BaseSDK):
     r"""Search and retrieve building permits"""
     contractors: "Contractors"
     r"""Search contractors and see their permit history"""
+    licensing: "Licensing"
+    r"""Contractor licence records as public state licence boards publish them: licence number, type, class, status and dates. Look one up by number and state, or list the licences linked to a contractor. Contractor licensing add-on, $19/mo on Developer; included in Business and Scale. Bond, liability insurance, workers' comp and discipline fields need Contractor licensing Pro (only some boards publish them): Contractor licensing Pro add-on, $29/mo on Developer or Business; included in Scale. No phone, email or street address is returned here."""
+    certificates_of_occupancy: "CertificatesOfOccupancy"
+    r"""Certificates of occupancy as cities, counties and state agencies publish them: certificate number, type, status and date, address, parcel, occupancy class, units and the linked permit where we hold it. /v1/certificates/coverage works with any API key, so you can check a place before buying. Certificates of occupancy add-on, $29/mo on Developer; included in Business and Scale."""
+    inspections: "Inspections"
+    r"""Building inspections as cities and counties publish them: inspection type, result (pass, fail, partial, cancelled, scheduled), dates and inspector, linked to the permit we hold where the permit number matches. /v1/inspections/coverage works with any API key, so you can check a place before buying. Inspector comments are not included. Building inspections add-on, $19/mo on Developer or Business; included in Scale."""
+    code_violations: "CodeViolations"
+    r"""Code-enforcement violations as cities and counties publish them: case number, violation type and code, category, status, opened and closed dates and, where the source publishes them, fines. Complaints are a separate record kind and are never counted as violations. /v1/violations/coverage works with any API key, so you can check a place before buying; it says which sources keep full history and which keep only a recent window. No owner, complainant or inspector names are included. Code violations add-on, $19/mo on Developer; included in Business and Scale."""
+    development_pipeline: "DevelopmentPipeline"
+    r"""Planning and zoning cases (rezonings, site plans, plats and subdivisions, variances, conditional and special uses, annexations, planned developments, comprehensive-plan amendments, demolition and historic reviews) with status, hearing and decision dates, address and parcel, plus council, planning-commission and zoning-board decisions with the outcome and roll-call votes, linked to the case and to the permits that followed where we can match them. Each case carries a generated scope summary (type, zoning change, units, acres, square feet, uses); no applicant, owner or other free text from the source is included. /v1/pipeline/coverage works with any API key, so you can check a place before buying. Development pipeline add-on, $29/mo on Developer; included in Business and Scale."""
+    credits: "Credits"
+    r"""Prepaid record credit packs: list the packs and check an account's balance. Packs are bought on the dashboard; without a plan covering the call, one credit is charged per returned record."""
     property_history: "PropertyHistory"
     r"""Get permit history for a specific address"""
     webhooks: "Webhooks"
-    r"""New and changed permits pushed to your endpoint about 60 seconds after we ingest them; most sources are ingested nightly. Developer plan ($79/mo) and above."""
+    r"""Webhooks attempt signed delivery of eligible matching records after ingestion. Most sources have scheduled nightly ingestion; the dispatcher is scheduled every 60 seconds. That cadence is not an arrival deadline. Source publication, matching windows, backlog, retries and endpoint availability affect delivery. Developer plan ($79/mo) and above."""
     metrics: "Metrics"
     r"""Pre-aggregated permit counts and valuation from a nightly rollup. Use these instead of paging through search results to count them: they answer 'how many' and 'is it trending' in one millisecond-scale call. Developer plan and above."""
     _sub_sdk_map = {
         "health": ("permitstack.health", "Health"),
         "permits": ("permitstack.permits", "Permits"),
         "contractors": ("permitstack.contractors", "Contractors"),
+        "licensing": ("permitstack.licensing", "Licensing"),
+        "certificates_of_occupancy": (
+            "permitstack.certificates_of_occupancy",
+            "CertificatesOfOccupancy",
+        ),
+        "inspections": ("permitstack.inspections", "Inspections"),
+        "code_violations": ("permitstack.code_violations", "CodeViolations"),
+        "development_pipeline": (
+            "permitstack.development_pipeline",
+            "DevelopmentPipeline",
+        ),
+        "credits": ("permitstack.credits", "Credits"),
         "property_history": ("permitstack.property_history", "PropertyHistory"),
         "webhooks": ("permitstack.webhooks", "Webhooks"),
         "metrics": ("permitstack.metrics", "Metrics"),

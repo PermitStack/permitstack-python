@@ -2,12 +2,18 @@
 
 from .basesdk import BaseSDK
 from datetime import date, datetime
+from enum import Enum
 from permitstack import errors, models, utils
 from permitstack._hooks import HookContext
 from permitstack.types import OptionalNullable, UNSET
 from permitstack.utils import get_security_from_env
 from permitstack.utils.unmarshal_json_response import unmarshal_json_response
 from typing import Any, Mapping, Optional
+
+
+class ExportPermitsAcceptEnum(str, Enum):
+    APPLICATION_JSON = "application/json"
+    TEXT_CSV = "text/csv"
 
 
 class Permits(BaseSDK):
@@ -47,6 +53,7 @@ class Permits(BaseSDK):
         has_enrichment: OptionalNullable[bool] = UNSET,
         scope: OptionalNullable[str] = UNSET,
         q: OptionalNullable[str] = UNSET,
+        permit_number: OptionalNullable[str] = UNSET,
         contractor_name: OptionalNullable[str] = UNSET,
         owner_filed: OptionalNullable[bool] = UNSET,
         has_owner_address: OptionalNullable[bool] = UNSET,
@@ -84,27 +91,29 @@ class Permits(BaseSDK):
 
         Free-tier keys are limited to a recent window; paid tiers have full history.
 
+        Record credits: when there is no active plan entitlement, one credit is charged per returned record, with a one-credit minimum for successful empty data responses. Property responses count their permits. CSV sizing previews cost 0 credits and share the per-key 60/minute request budget. Credit accounts cannot receive owner or contractor contact fields. An empty or expired wallet returns 402 with a pack URL before the data query. Concurrent requests for the same wallet can return 409; retry after one second. A final JSON page may overdraw once; the next purchase first covers that debt. CSV downloads are capped at the remaining credit balance.
+
         :param zip_code: 5-digit ZIP code
         :param city: City name
         :param state: 2-letter state code
         :param jurisdiction: Jurisdiction name (e.g. 'Wake County', 'Tacoma') or partial match
-        :param address: Street address, partial + case-insensitive (e.g. '1600 Pennsylvania') — indexed, fast
+        :param address: Street address, partial + case-insensitive (e.g. '1600 Pennsylvania')  -  indexed, fast
         :param lat: Latitude for radius search
         :param lng: Longitude for radius search
         :param radius_miles: Radius in miles (used with lat/lng)
-        :param fields: 'summary' (default) or 'full'. With 'full' each result is a PermitDetail rather than a PermitSummary -- the same nine extra columns GET /v1/permits/{id} returns (record_kind, date_expired, fee_amount, stories, units, square_footage, applicant_name, contractor_license, created_at) -- so you do not fetch them one permit at a time. See the PermitDetail schema for their types; the declared response schema here is PermitSummary, which is the default shape. Developer plan and above.
+        :param fields: 'summary' (default) or 'full'. With 'full' each result is a PermitDetail rather than a PermitSummary -- the same nine extra columns GET /v1/permits/{id} returns (record_kind, date_expired, fee_amount, stories, units, square_footage, applicant_name, contractor_license, created_at) -- so you do not fetch them one permit at a time. See the PermitDetail schema for their types; the declared response schema here is PermitSummary, which is the default shape. Developer plan and above, or record credits without owner data.
         :param bbox: Map-viewport bounding box 'minLng,minLat,maxLng,maxLat'. Returns permits whose location falls inside the box (geocoded permits only).
         :param polygon: A drawn area as a GeoJSON Polygon geometry (URL-encoded), e.g. {\"type\":\"Polygon\",\"coordinates\":[[[lng,lat],...]]}. Returns permits inside the polygon (geocoded permits only).
-        :param category: Permit category (e.g. solar, SOLAR, roofing, hvac — case insensitive)
+        :param category: Permit category (e.g. solar, SOLAR, roofing, hvac  -  case insensitive)
         :param status: Permit status (e.g. issued, filed, final)
         :param property_type: Property type (e.g. residential, commercial)
         :param tag: Filter by tag
-        :param record_kind: Record kind: 'permit' (default, building permits only), 'contractor', 'tag', 'non_building', 'admin', or 'all'
+        :param record_kind: Record kind: 'permit' (default, building permits only), 'contractor', 'tag', 'non_building', 'admin', 'program' (incentive-program records counted through another dataset, e.g. NYSERDA NY-Sun), or 'all'
         :param filed_after: Filed on or after this date
         :param filed_before: Filed on or before this date
         :param issued_after: Issued on or after this date
         :param issued_before: Issued on or before this date
-        :param date_after: On or after this date, matched against whichever date a record has (issued, else filed). Use this when a source populates only one of issued/filed — e.g. issued-only feeds vs filed-only feeds.
+        :param date_after: On or after this date, matched against whichever date a record has (issued, else filed). Use this when a source populates only one of issued/filed  -  e.g. issued-only feeds vs filed-only feeds.
         :param date_before: On or before this date, matched against whichever date a record has (issued, else filed).
         :param parcel: Parcel number / APN / folio (formatting ignored). Returns permits on that parcel where the source publishes one.
         :param min_value: Minimum estimated value
@@ -115,8 +124,9 @@ class Permits(BaseSDK):
         :param has_enrichment: Only permits that have (true) or lack (false) LLM enrichment
         :param scope: Substring match on the enriched work scope
         :param q: Case-insensitive substring match across description, address, and permit number. Terms under 3 characters are matched but not counted: `total` is null with total_unknown=true (a 1-2 character term has no trigram index and the count would cost tens of seconds).
+        :param permit_number: Exact permit number as the issuing jurisdiction assigned it, case-insensitive (surrounding spaces ignored). Narrower and much faster than q= for a known number. The same number can exist in more than one jurisdiction, so add city or state to tell them apart.
         :param contractor_name: Contractor name (partial match)
-        :param owner_filed: true = owner-filed permits only (no contractor on record but an owner name is present — often a DIY/homeowner lead, though for feeds that don't capture contractors the owner may be a builder or institution); false = permits that have a contractor
+        :param owner_filed: true selects records with no linked contractor and a recorded owner name, using source contractor coverage checks; false selects records with a linked contractor. This filter does not verify who filed, homeowner status or purchase intent.
         :param has_owner_address: true = only permits that carry a property-owner mailing address; false = only those that do not. Coverage varies sharply by jurisdiction (we hold the county assessor roll for some and not others), so this is a targeting filter rather than a defect: it returns exactly the rows that are actionable. The address itself is visible on Business and above.
         :param page:
         :param per_page: Results per page. Above your plan's maximum this is clamped, not rejected; the response echoes the per_page actually applied.
@@ -177,6 +187,7 @@ class Permits(BaseSDK):
             has_enrichment=has_enrichment,
             scope=scope,
             q=q,
+            permit_number=permit_number,
             contractor_name=contractor_name,
             owner_filed=owner_filed,
             has_owner_address=has_owner_address,
@@ -249,7 +260,7 @@ class Permits(BaseSDK):
         if utils.match_response(http_res, ["401", "429"], "application/json"):
             response_data = unmarshal_json_response(errors.ErrorDetailData, http_res)
             raise errors.ErrorDetail(response_data, http_res)
-        if utils.match_response(http_res, "4XX", "*"):
+        if utils.match_response(http_res, ["402", "409", "4XX"], "*"):
             http_res_text = utils.stream_to_text(http_res)
             raise errors.PermitstackDefaultError(
                 "API error occurred", http_res, http_res_text
@@ -296,6 +307,7 @@ class Permits(BaseSDK):
         has_enrichment: OptionalNullable[bool] = UNSET,
         scope: OptionalNullable[str] = UNSET,
         q: OptionalNullable[str] = UNSET,
+        permit_number: OptionalNullable[str] = UNSET,
         contractor_name: OptionalNullable[str] = UNSET,
         owner_filed: OptionalNullable[bool] = UNSET,
         has_owner_address: OptionalNullable[bool] = UNSET,
@@ -333,27 +345,29 @@ class Permits(BaseSDK):
 
         Free-tier keys are limited to a recent window; paid tiers have full history.
 
+        Record credits: when there is no active plan entitlement, one credit is charged per returned record, with a one-credit minimum for successful empty data responses. Property responses count their permits. CSV sizing previews cost 0 credits and share the per-key 60/minute request budget. Credit accounts cannot receive owner or contractor contact fields. An empty or expired wallet returns 402 with a pack URL before the data query. Concurrent requests for the same wallet can return 409; retry after one second. A final JSON page may overdraw once; the next purchase first covers that debt. CSV downloads are capped at the remaining credit balance.
+
         :param zip_code: 5-digit ZIP code
         :param city: City name
         :param state: 2-letter state code
         :param jurisdiction: Jurisdiction name (e.g. 'Wake County', 'Tacoma') or partial match
-        :param address: Street address, partial + case-insensitive (e.g. '1600 Pennsylvania') — indexed, fast
+        :param address: Street address, partial + case-insensitive (e.g. '1600 Pennsylvania')  -  indexed, fast
         :param lat: Latitude for radius search
         :param lng: Longitude for radius search
         :param radius_miles: Radius in miles (used with lat/lng)
-        :param fields: 'summary' (default) or 'full'. With 'full' each result is a PermitDetail rather than a PermitSummary -- the same nine extra columns GET /v1/permits/{id} returns (record_kind, date_expired, fee_amount, stories, units, square_footage, applicant_name, contractor_license, created_at) -- so you do not fetch them one permit at a time. See the PermitDetail schema for their types; the declared response schema here is PermitSummary, which is the default shape. Developer plan and above.
+        :param fields: 'summary' (default) or 'full'. With 'full' each result is a PermitDetail rather than a PermitSummary -- the same nine extra columns GET /v1/permits/{id} returns (record_kind, date_expired, fee_amount, stories, units, square_footage, applicant_name, contractor_license, created_at) -- so you do not fetch them one permit at a time. See the PermitDetail schema for their types; the declared response schema here is PermitSummary, which is the default shape. Developer plan and above, or record credits without owner data.
         :param bbox: Map-viewport bounding box 'minLng,minLat,maxLng,maxLat'. Returns permits whose location falls inside the box (geocoded permits only).
         :param polygon: A drawn area as a GeoJSON Polygon geometry (URL-encoded), e.g. {\"type\":\"Polygon\",\"coordinates\":[[[lng,lat],...]]}. Returns permits inside the polygon (geocoded permits only).
-        :param category: Permit category (e.g. solar, SOLAR, roofing, hvac — case insensitive)
+        :param category: Permit category (e.g. solar, SOLAR, roofing, hvac  -  case insensitive)
         :param status: Permit status (e.g. issued, filed, final)
         :param property_type: Property type (e.g. residential, commercial)
         :param tag: Filter by tag
-        :param record_kind: Record kind: 'permit' (default, building permits only), 'contractor', 'tag', 'non_building', 'admin', or 'all'
+        :param record_kind: Record kind: 'permit' (default, building permits only), 'contractor', 'tag', 'non_building', 'admin', 'program' (incentive-program records counted through another dataset, e.g. NYSERDA NY-Sun), or 'all'
         :param filed_after: Filed on or after this date
         :param filed_before: Filed on or before this date
         :param issued_after: Issued on or after this date
         :param issued_before: Issued on or before this date
-        :param date_after: On or after this date, matched against whichever date a record has (issued, else filed). Use this when a source populates only one of issued/filed — e.g. issued-only feeds vs filed-only feeds.
+        :param date_after: On or after this date, matched against whichever date a record has (issued, else filed). Use this when a source populates only one of issued/filed  -  e.g. issued-only feeds vs filed-only feeds.
         :param date_before: On or before this date, matched against whichever date a record has (issued, else filed).
         :param parcel: Parcel number / APN / folio (formatting ignored). Returns permits on that parcel where the source publishes one.
         :param min_value: Minimum estimated value
@@ -364,8 +378,9 @@ class Permits(BaseSDK):
         :param has_enrichment: Only permits that have (true) or lack (false) LLM enrichment
         :param scope: Substring match on the enriched work scope
         :param q: Case-insensitive substring match across description, address, and permit number. Terms under 3 characters are matched but not counted: `total` is null with total_unknown=true (a 1-2 character term has no trigram index and the count would cost tens of seconds).
+        :param permit_number: Exact permit number as the issuing jurisdiction assigned it, case-insensitive (surrounding spaces ignored). Narrower and much faster than q= for a known number. The same number can exist in more than one jurisdiction, so add city or state to tell them apart.
         :param contractor_name: Contractor name (partial match)
-        :param owner_filed: true = owner-filed permits only (no contractor on record but an owner name is present — often a DIY/homeowner lead, though for feeds that don't capture contractors the owner may be a builder or institution); false = permits that have a contractor
+        :param owner_filed: true selects records with no linked contractor and a recorded owner name, using source contractor coverage checks; false selects records with a linked contractor. This filter does not verify who filed, homeowner status or purchase intent.
         :param has_owner_address: true = only permits that carry a property-owner mailing address; false = only those that do not. Coverage varies sharply by jurisdiction (we hold the county assessor roll for some and not others), so this is a targeting filter rather than a defect: it returns exactly the rows that are actionable. The address itself is visible on Business and above.
         :param page:
         :param per_page: Results per page. Above your plan's maximum this is clamped, not rejected; the response echoes the per_page actually applied.
@@ -426,6 +441,7 @@ class Permits(BaseSDK):
             has_enrichment=has_enrichment,
             scope=scope,
             q=q,
+            permit_number=permit_number,
             contractor_name=contractor_name,
             owner_filed=owner_filed,
             has_owner_address=has_owner_address,
@@ -498,7 +514,7 @@ class Permits(BaseSDK):
         if utils.match_response(http_res, ["401", "429"], "application/json"):
             response_data = unmarshal_json_response(errors.ErrorDetailData, http_res)
             raise errors.ErrorDetail(response_data, http_res)
-        if utils.match_response(http_res, "4XX", "*"):
+        if utils.match_response(http_res, ["402", "409", "4XX"], "*"):
             http_res_text = await utils.stream_to_text_async(http_res)
             raise errors.PermitstackDefaultError(
                 "API error occurred", http_res, http_res_text
@@ -514,6 +530,10 @@ class Permits(BaseSDK):
     def export_permits(
         self,
         *,
+        preview: Optional[bool] = False,
+        expected_preview_credit_cost: OptionalNullable[int] = UNSET,
+        expected_rows: OptionalNullable[int] = UNSET,
+        expected_credit_cost: OptionalNullable[int] = UNSET,
         zip_code: OptionalNullable[str] = UNSET,
         city: OptionalNullable[str] = UNSET,
         state: OptionalNullable[str] = UNSET,
@@ -548,13 +568,22 @@ class Permits(BaseSDK):
         end_date: OptionalNullable[date] = UNSET,
         retries: OptionalNullable[utils.RetryConfig] = UNSET,
         server_url: Optional[str] = None,
+        accept_header_override: Optional[ExportPermitsAcceptEnum] = None,
         timeout_ms: Optional[int] = None,
         http_headers: Optional[Mapping[str, str]] = None,
-    ) -> str:
+    ) -> models.ExportPermitsResponse:
         r"""Export Permits
 
-        Export permits matching filters as CSV. Tier-gated row limits.
+        Export permits matching the same API filters as CSV. Plan row limits or available
+        credits cap the download. Use preview=true for the exact bounded record count and credit
+        cost, then expected_rows and expected_credit_cost to confirm them before downloading.
 
+        Record credits: when there is no active plan entitlement, one credit is charged per returned record, with a one-credit minimum for successful empty data responses. Property responses count their permits. CSV sizing previews cost 0 credits and share the per-key 60/minute request budget. Credit accounts cannot receive owner or contractor contact fields. An empty or expired wallet returns 402 with a pack URL before the data query. Concurrent requests for the same wallet can return 409; retry after one second. A final JSON page may overdraw once; the next purchase first covers that debt. CSV downloads are capped at the remaining credit balance.
+
+        :param preview: Count this bounded export without returning records. Preview pricing is reported by /v1/credits/balance; credit_cost quotes the subsequent download.
+        :param expected_preview_credit_cost: Refuse sizing if its own credit cost changed since balance was read.
+        :param expected_rows: Refuse download if the count changed since preview.
+        :param expected_credit_cost: Refuse download if the credit cost changed since preview.
         :param zip_code:
         :param city:
         :param state:
@@ -579,7 +608,7 @@ class Permits(BaseSDK):
         :param scope:
         :param q:
         :param contractor_name:
-        :param owner_filed: true = owner-filed permits only (no contractor on record, owner name present — often DIY/homeowner leads, though for feeds without contractor capture the owner may be a builder/institution); false = permits that have a contractor
+        :param owner_filed: true selects records with no linked contractor and a recorded owner name, using source contractor coverage checks; false selects records with a linked contractor. This filter does not verify who filed, homeowner status or purchase intent.
         :param jurisdiction: A jurisdiction's id (from /v1/jurisdictions) or its name, partial and case-insensitive -- the same matching as /v1/permits/search. Lets a full load be partitioned along the coverage list.
         :param limit: Rows to return, up to your plan's export maximum (a larger value is refused with 403, never silently lowered). If more rows match than `limit`, the response header X-Permitstack-Truncated is `true`: narrow the filter or split the date range and export again.
         :param keyword: Alias of `q`.
@@ -590,6 +619,7 @@ class Permits(BaseSDK):
         :param retries: Override the default retry configuration for this method
         :param server_url: Override the default server URL for this method
         :param timeout_ms: Override the default request timeout configuration for this method in milliseconds
+        :param accept_header_override: Override the default accept header for this method
         :param http_headers: Additional headers to set or replace on requests.
         """
         base_url = None
@@ -606,6 +636,10 @@ class Permits(BaseSDK):
             base_url = self._get_url(base_url, url_variables)
 
         request = models.ExportPermitsRequest(
+            preview=preview,
+            expected_preview_credit_cost=expected_preview_credit_cost,
+            expected_rows=expected_rows,
+            expected_credit_cost=expected_credit_cost,
             zip_code=zip_code,
             city=city,
             state=state,
@@ -650,7 +684,9 @@ class Permits(BaseSDK):
             request_has_path_params=False,
             request_has_query_params=True,
             user_agent_header="user-agent",
-            accept_header_value="text/csv",
+            accept_header_value=accept_header_override.value
+            if accept_header_override is not None
+            else "application/json;q=1, text/csv;q=0",
             http_headers=http_headers,
             security=self.sdk_configuration.security,
             allow_empty_value=None,
@@ -685,6 +721,8 @@ class Permits(BaseSDK):
         response_data: Any = None
         if utils.match_response(http_res, "200", "text/csv"):
             return http_res.text
+        if utils.match_response(http_res, "200", "application/json"):
+            return unmarshal_json_response(models.ExportPreview, http_res)
         if utils.match_response(http_res, "403", "application/json"):
             response_data = unmarshal_json_response(
                 errors.FeatureLockedErrorData, http_res
@@ -698,7 +736,7 @@ class Permits(BaseSDK):
         if utils.match_response(http_res, ["401", "429"], "application/json"):
             response_data = unmarshal_json_response(errors.ErrorDetailData, http_res)
             raise errors.ErrorDetail(response_data, http_res)
-        if utils.match_response(http_res, "4XX", "*"):
+        if utils.match_response(http_res, ["402", "409", "4XX"], "*"):
             http_res_text = utils.stream_to_text(http_res)
             raise errors.PermitstackDefaultError(
                 "API error occurred", http_res, http_res_text
@@ -714,6 +752,10 @@ class Permits(BaseSDK):
     async def export_permits_async(
         self,
         *,
+        preview: Optional[bool] = False,
+        expected_preview_credit_cost: OptionalNullable[int] = UNSET,
+        expected_rows: OptionalNullable[int] = UNSET,
+        expected_credit_cost: OptionalNullable[int] = UNSET,
         zip_code: OptionalNullable[str] = UNSET,
         city: OptionalNullable[str] = UNSET,
         state: OptionalNullable[str] = UNSET,
@@ -748,13 +790,22 @@ class Permits(BaseSDK):
         end_date: OptionalNullable[date] = UNSET,
         retries: OptionalNullable[utils.RetryConfig] = UNSET,
         server_url: Optional[str] = None,
+        accept_header_override: Optional[ExportPermitsAcceptEnum] = None,
         timeout_ms: Optional[int] = None,
         http_headers: Optional[Mapping[str, str]] = None,
-    ) -> str:
+    ) -> models.ExportPermitsResponse:
         r"""Export Permits
 
-        Export permits matching filters as CSV. Tier-gated row limits.
+        Export permits matching the same API filters as CSV. Plan row limits or available
+        credits cap the download. Use preview=true for the exact bounded record count and credit
+        cost, then expected_rows and expected_credit_cost to confirm them before downloading.
 
+        Record credits: when there is no active plan entitlement, one credit is charged per returned record, with a one-credit minimum for successful empty data responses. Property responses count their permits. CSV sizing previews cost 0 credits and share the per-key 60/minute request budget. Credit accounts cannot receive owner or contractor contact fields. An empty or expired wallet returns 402 with a pack URL before the data query. Concurrent requests for the same wallet can return 409; retry after one second. A final JSON page may overdraw once; the next purchase first covers that debt. CSV downloads are capped at the remaining credit balance.
+
+        :param preview: Count this bounded export without returning records. Preview pricing is reported by /v1/credits/balance; credit_cost quotes the subsequent download.
+        :param expected_preview_credit_cost: Refuse sizing if its own credit cost changed since balance was read.
+        :param expected_rows: Refuse download if the count changed since preview.
+        :param expected_credit_cost: Refuse download if the credit cost changed since preview.
         :param zip_code:
         :param city:
         :param state:
@@ -779,7 +830,7 @@ class Permits(BaseSDK):
         :param scope:
         :param q:
         :param contractor_name:
-        :param owner_filed: true = owner-filed permits only (no contractor on record, owner name present — often DIY/homeowner leads, though for feeds without contractor capture the owner may be a builder/institution); false = permits that have a contractor
+        :param owner_filed: true selects records with no linked contractor and a recorded owner name, using source contractor coverage checks; false selects records with a linked contractor. This filter does not verify who filed, homeowner status or purchase intent.
         :param jurisdiction: A jurisdiction's id (from /v1/jurisdictions) or its name, partial and case-insensitive -- the same matching as /v1/permits/search. Lets a full load be partitioned along the coverage list.
         :param limit: Rows to return, up to your plan's export maximum (a larger value is refused with 403, never silently lowered). If more rows match than `limit`, the response header X-Permitstack-Truncated is `true`: narrow the filter or split the date range and export again.
         :param keyword: Alias of `q`.
@@ -790,6 +841,7 @@ class Permits(BaseSDK):
         :param retries: Override the default retry configuration for this method
         :param server_url: Override the default server URL for this method
         :param timeout_ms: Override the default request timeout configuration for this method in milliseconds
+        :param accept_header_override: Override the default accept header for this method
         :param http_headers: Additional headers to set or replace on requests.
         """
         base_url = None
@@ -806,6 +858,10 @@ class Permits(BaseSDK):
             base_url = self._get_url(base_url, url_variables)
 
         request = models.ExportPermitsRequest(
+            preview=preview,
+            expected_preview_credit_cost=expected_preview_credit_cost,
+            expected_rows=expected_rows,
+            expected_credit_cost=expected_credit_cost,
             zip_code=zip_code,
             city=city,
             state=state,
@@ -850,7 +906,9 @@ class Permits(BaseSDK):
             request_has_path_params=False,
             request_has_query_params=True,
             user_agent_header="user-agent",
-            accept_header_value="text/csv",
+            accept_header_value=accept_header_override.value
+            if accept_header_override is not None
+            else "application/json;q=1, text/csv;q=0",
             http_headers=http_headers,
             security=self.sdk_configuration.security,
             allow_empty_value=None,
@@ -885,6 +943,8 @@ class Permits(BaseSDK):
         response_data: Any = None
         if utils.match_response(http_res, "200", "text/csv"):
             return http_res.text
+        if utils.match_response(http_res, "200", "application/json"):
+            return unmarshal_json_response(models.ExportPreview, http_res)
         if utils.match_response(http_res, "403", "application/json"):
             response_data = unmarshal_json_response(
                 errors.FeatureLockedErrorData, http_res
@@ -898,7 +958,7 @@ class Permits(BaseSDK):
         if utils.match_response(http_res, ["401", "429"], "application/json"):
             response_data = unmarshal_json_response(errors.ErrorDetailData, http_res)
             raise errors.ErrorDetail(response_data, http_res)
-        if utils.match_response(http_res, "4XX", "*"):
+        if utils.match_response(http_res, ["402", "409", "4XX"], "*"):
             http_res_text = await utils.stream_to_text_async(http_res)
             raise errors.PermitstackDefaultError(
                 "API error occurred", http_res, http_res_text
@@ -930,8 +990,20 @@ class Permits(BaseSDK):
 
         Incremental data feed (change-data-capture). Page the dataset ordered by
         (updated_at, id). Omit `cursor` for the initial full load; persist `next_cursor` and pass
-        it back after each nightly ingest to receive only new + changed permits. Upsert-only
-        (deletes are not emitted).
+        it back after each nightly ingest to receive only new + changed permits. Upsert-only:
+        permits we delete (duplicate copies removed in cleanups) are listed separately by
+        GET /v1/permits/sync/deletions, which pages the same way.
+
+        **Keeping a mirror exact.** Upsert every record from this feed, and drop every
+        `permit_id` that GET /v1/permits/sync/deletions returns when called with the SAME
+        `record_kind`, `state` and `category` you pass here. A permit can leave a filtered
+        feed without being deleted -- re-classified (roofing -> hvac), re-located to another
+        state, re-labelled as a non-building record, or its source switched off -- and the
+        deletions feed then lists it for every filter it no longer matches, and never for one
+        it still matches. A permit that moves INTO your filter arrives here with a new
+        `updated_at`. Membership changes are recorded from 2026-10-25; category and state moves
+        before that date were not, so a mirror built with `category=` or `state=` before then
+        should re-pull once (or sync unfiltered with `record_kind=all` and filter locally).
 
         :param cursor: Opaque cursor from the previous response's `next_cursor`. Omit to start the initial full sync from the beginning.
         :param since: Alternative start point: an ISO-8601 UTC timestamp; returns permits with updated_at >= since. Ignored when `cursor` is supplied.
@@ -1058,8 +1130,20 @@ class Permits(BaseSDK):
 
         Incremental data feed (change-data-capture). Page the dataset ordered by
         (updated_at, id). Omit `cursor` for the initial full load; persist `next_cursor` and pass
-        it back after each nightly ingest to receive only new + changed permits. Upsert-only
-        (deletes are not emitted).
+        it back after each nightly ingest to receive only new + changed permits. Upsert-only:
+        permits we delete (duplicate copies removed in cleanups) are listed separately by
+        GET /v1/permits/sync/deletions, which pages the same way.
+
+        **Keeping a mirror exact.** Upsert every record from this feed, and drop every
+        `permit_id` that GET /v1/permits/sync/deletions returns when called with the SAME
+        `record_kind`, `state` and `category` you pass here. A permit can leave a filtered
+        feed without being deleted -- re-classified (roofing -> hvac), re-located to another
+        state, re-labelled as a non-building record, or its source switched off -- and the
+        deletions feed then lists it for every filter it no longer matches, and never for one
+        it still matches. A permit that moves INTO your filter arrives here with a new
+        `updated_at`. Membership changes are recorded from 2026-10-25; category and state moves
+        before that date were not, so a mirror built with `category=` or `state=` before then
+        should re-pull once (or sync unfiltered with `record_kind=all` and filter locally).
 
         :param cursor: Opaque cursor from the previous response's `next_cursor`. Omit to start the initial full sync from the beginning.
         :param since: Alternative start point: an ISO-8601 UTC timestamp; returns permits with updated_at >= since. Ignored when `cursor` is supplied.
@@ -1126,6 +1210,304 @@ class Permits(BaseSDK):
                 config=self.sdk_configuration,
                 base_url=base_url or "",
                 operation_id="sync_permits",
+                oauth2_scopes=None,
+                security_source=get_security_from_env(
+                    self.sdk_configuration.security, models.Security
+                ),
+                tags=["Permits"],
+                extensions=None,
+            ),
+            request=req,
+            is_error_status_code=lambda c: utils.match_status_codes(["4XX", "5XX"], c),
+            retry_config=retry_config,
+        )
+
+        response_data: Any = None
+        if utils.match_response(http_res, "200", "application/json"):
+            return unmarshal_json_response(Any, http_res)
+        if utils.match_response(http_res, "403", "application/json"):
+            response_data = unmarshal_json_response(
+                errors.FeatureLockedErrorData, http_res
+            )
+            raise errors.FeatureLockedError(response_data, http_res)
+        if utils.match_response(http_res, "422", "application/json"):
+            response_data = unmarshal_json_response(
+                errors.HTTPValidationErrorData, http_res
+            )
+            raise errors.HTTPValidationError(response_data, http_res)
+        if utils.match_response(http_res, ["401", "429"], "application/json"):
+            response_data = unmarshal_json_response(errors.ErrorDetailData, http_res)
+            raise errors.ErrorDetail(response_data, http_res)
+        if utils.match_response(http_res, "4XX", "*"):
+            http_res_text = await utils.stream_to_text_async(http_res)
+            raise errors.PermitstackDefaultError(
+                "API error occurred", http_res, http_res_text
+            )
+        if utils.match_response(http_res, "5XX", "*"):
+            http_res_text = await utils.stream_to_text_async(http_res)
+            raise errors.PermitstackDefaultError(
+                "API error occurred", http_res, http_res_text
+            )
+
+        raise errors.PermitstackDefaultError("Unexpected response received", http_res)
+
+    def sync_deletions(
+        self,
+        *,
+        cursor: OptionalNullable[str] = UNSET,
+        since: OptionalNullable[str] = UNSET,
+        limit: Optional[int] = 5000,
+        record_kind: Optional[str] = "permit",
+        state: OptionalNullable[str] = UNSET,
+        category: OptionalNullable[str] = UNSET,
+        retries: OptionalNullable[utils.RetryConfig] = UNSET,
+        server_url: Optional[str] = None,
+        timeout_ms: Optional[int] = None,
+        http_headers: Optional[Mapping[str, str]] = None,
+    ) -> Any:
+        r"""Sync Deletions
+
+        Permits to drop from a mirror built with /v1/permits/sync.
+
+        /v1/permits/sync is upsert-only, so a permit we delete (almost always a duplicate copy of a
+        permit that still exists under another id) would otherwise live on in a mirror and 404 on
+        /v1/permits/{id}. Drop every `permit_id` listed here. Same cursor contract as /sync: omit
+        `cursor` (or pass `since`) to start, then pass back `next_cursor`. When the deleted copy's
+        permit still exists under another id, `replaced_by` names it. Every delete is recorded by a
+        database trigger, so this list covers all deletions from 2026-09-24 on, whatever removed them.
+
+        **Call it with the same `record_kind`, `state` and `category` as your /v1/permits/sync
+        calls.** It also lists permits that LEFT that feed without being deleted (`kind =
+        \"left_feed\"`, the permit still exists): we stopped serving the source
+        (`reason = \"jurisdiction_deactivated\"`), it was re-labelled as a non-building
+        record (`left_permit_set:<kind>`, or `record_kind_changed:<kind>` for a
+        record that was not a permit), or -- from 2026-10-25 -- it was re-classified or moved to
+        another state or source (`category_changed:OLD->NEW`,
+        `state_changed:OLD->NEW`, `jurisdiction_changed`; for a move,
+        `jurisdiction_id` is the source it LEFT and `moved_to_jurisdiction_id` the one it joined).
+        `reason` names the latest change, except that a re-label or a stopped source still in
+        force keeps its reason through later changes. Each entry is judged against the permit as it is
+        NOW: one that still matches your filters is never listed for you, and one that comes back
+        is re-sent by /v1/permits/sync with a new `updated_at`.
+
+        A page holds at most `limit` results. To reach them it examines records past ones that do
+        not concern you (up to 250,000 per page), so after a large
+        re-classification a page can still hold fewer than `limit` results, even none, while
+        `has_more` is true. Keep paging until `has_more` is false; `next_cursor` always advances
+        past everything examined.
+
+        :param cursor: Opaque cursor from the previous response's `next_cursor`.
+        :param since: ISO-8601 UTC timestamp; returns deletions with deleted_at >= since. Ignored when `cursor` is supplied. Omit both to page every recorded deletion.
+        :param limit: Max results per page (up to 50,000). A page can return fewer -- even none -- and still have `has_more`: keep paging while `has_more` is true.
+        :param record_kind: Pass the same value you pass to /v1/permits/sync: 'permit' (default), a specific record_kind, or 'all'. A permit re-labelled as a non-building record is listed for record_kind=permit and not for record_kind=all, where it is still in the feed.
+        :param state: Pass the same 2-letter state you pass to /v1/permits/sync. Lists permits that left that state's feed, including ones whose own address_state differs from their jurisdiction's.
+        :param category: Pass the same category you pass to /v1/permits/sync. Lists permits re-classified out of it (e.g. roofing -> hvac) as well as deletions.
+        :param retries: Override the default retry configuration for this method
+        :param server_url: Override the default server URL for this method
+        :param timeout_ms: Override the default request timeout configuration for this method in milliseconds
+        :param http_headers: Additional headers to set or replace on requests.
+        """
+        base_url = None
+        url_variables = None
+        if timeout_ms is None:
+            timeout_ms = self.sdk_configuration.timeout_ms
+
+        if timeout_ms is None:
+            timeout_ms = 120000
+
+        if server_url is not None:
+            base_url = server_url
+        else:
+            base_url = self._get_url(base_url, url_variables)
+
+        request = models.SyncDeletionsRequest(
+            cursor=cursor,
+            since=since,
+            limit=limit,
+            record_kind=record_kind,
+            state=state,
+            category=category,
+        )
+
+        req = self._build_request(
+            method="GET",
+            path="/v1/permits/sync/deletions",
+            base_url=base_url,
+            url_variables=url_variables,
+            request=request,
+            request_body_required=False,
+            request_has_path_params=False,
+            request_has_query_params=True,
+            user_agent_header="user-agent",
+            accept_header_value="application/json",
+            http_headers=http_headers,
+            security=self.sdk_configuration.security,
+            allow_empty_value=None,
+            timeout_ms=timeout_ms,
+        )
+
+        if retries == UNSET:
+            if self.sdk_configuration.retry_config is not UNSET:
+                retries = self.sdk_configuration.retry_config
+
+        retry_config = None
+        if isinstance(retries, utils.RetryConfig):
+            retry_config = (retries, ["429", "500", "502", "503", "504"])
+
+        http_res = self.do_request(
+            hook_ctx=HookContext(
+                config=self.sdk_configuration,
+                base_url=base_url or "",
+                operation_id="sync_deletions",
+                oauth2_scopes=None,
+                security_source=get_security_from_env(
+                    self.sdk_configuration.security, models.Security
+                ),
+                tags=["Permits"],
+                extensions=None,
+            ),
+            request=req,
+            is_error_status_code=lambda c: utils.match_status_codes(["4XX", "5XX"], c),
+            retry_config=retry_config,
+        )
+
+        response_data: Any = None
+        if utils.match_response(http_res, "200", "application/json"):
+            return unmarshal_json_response(Any, http_res)
+        if utils.match_response(http_res, "403", "application/json"):
+            response_data = unmarshal_json_response(
+                errors.FeatureLockedErrorData, http_res
+            )
+            raise errors.FeatureLockedError(response_data, http_res)
+        if utils.match_response(http_res, "422", "application/json"):
+            response_data = unmarshal_json_response(
+                errors.HTTPValidationErrorData, http_res
+            )
+            raise errors.HTTPValidationError(response_data, http_res)
+        if utils.match_response(http_res, ["401", "429"], "application/json"):
+            response_data = unmarshal_json_response(errors.ErrorDetailData, http_res)
+            raise errors.ErrorDetail(response_data, http_res)
+        if utils.match_response(http_res, "4XX", "*"):
+            http_res_text = utils.stream_to_text(http_res)
+            raise errors.PermitstackDefaultError(
+                "API error occurred", http_res, http_res_text
+            )
+        if utils.match_response(http_res, "5XX", "*"):
+            http_res_text = utils.stream_to_text(http_res)
+            raise errors.PermitstackDefaultError(
+                "API error occurred", http_res, http_res_text
+            )
+
+        raise errors.PermitstackDefaultError("Unexpected response received", http_res)
+
+    async def sync_deletions_async(
+        self,
+        *,
+        cursor: OptionalNullable[str] = UNSET,
+        since: OptionalNullable[str] = UNSET,
+        limit: Optional[int] = 5000,
+        record_kind: Optional[str] = "permit",
+        state: OptionalNullable[str] = UNSET,
+        category: OptionalNullable[str] = UNSET,
+        retries: OptionalNullable[utils.RetryConfig] = UNSET,
+        server_url: Optional[str] = None,
+        timeout_ms: Optional[int] = None,
+        http_headers: Optional[Mapping[str, str]] = None,
+    ) -> Any:
+        r"""Sync Deletions
+
+        Permits to drop from a mirror built with /v1/permits/sync.
+
+        /v1/permits/sync is upsert-only, so a permit we delete (almost always a duplicate copy of a
+        permit that still exists under another id) would otherwise live on in a mirror and 404 on
+        /v1/permits/{id}. Drop every `permit_id` listed here. Same cursor contract as /sync: omit
+        `cursor` (or pass `since`) to start, then pass back `next_cursor`. When the deleted copy's
+        permit still exists under another id, `replaced_by` names it. Every delete is recorded by a
+        database trigger, so this list covers all deletions from 2026-09-24 on, whatever removed them.
+
+        **Call it with the same `record_kind`, `state` and `category` as your /v1/permits/sync
+        calls.** It also lists permits that LEFT that feed without being deleted (`kind =
+        \"left_feed\"`, the permit still exists): we stopped serving the source
+        (`reason = \"jurisdiction_deactivated\"`), it was re-labelled as a non-building
+        record (`left_permit_set:<kind>`, or `record_kind_changed:<kind>` for a
+        record that was not a permit), or -- from 2026-10-25 -- it was re-classified or moved to
+        another state or source (`category_changed:OLD->NEW`,
+        `state_changed:OLD->NEW`, `jurisdiction_changed`; for a move,
+        `jurisdiction_id` is the source it LEFT and `moved_to_jurisdiction_id` the one it joined).
+        `reason` names the latest change, except that a re-label or a stopped source still in
+        force keeps its reason through later changes. Each entry is judged against the permit as it is
+        NOW: one that still matches your filters is never listed for you, and one that comes back
+        is re-sent by /v1/permits/sync with a new `updated_at`.
+
+        A page holds at most `limit` results. To reach them it examines records past ones that do
+        not concern you (up to 250,000 per page), so after a large
+        re-classification a page can still hold fewer than `limit` results, even none, while
+        `has_more` is true. Keep paging until `has_more` is false; `next_cursor` always advances
+        past everything examined.
+
+        :param cursor: Opaque cursor from the previous response's `next_cursor`.
+        :param since: ISO-8601 UTC timestamp; returns deletions with deleted_at >= since. Ignored when `cursor` is supplied. Omit both to page every recorded deletion.
+        :param limit: Max results per page (up to 50,000). A page can return fewer -- even none -- and still have `has_more`: keep paging while `has_more` is true.
+        :param record_kind: Pass the same value you pass to /v1/permits/sync: 'permit' (default), a specific record_kind, or 'all'. A permit re-labelled as a non-building record is listed for record_kind=permit and not for record_kind=all, where it is still in the feed.
+        :param state: Pass the same 2-letter state you pass to /v1/permits/sync. Lists permits that left that state's feed, including ones whose own address_state differs from their jurisdiction's.
+        :param category: Pass the same category you pass to /v1/permits/sync. Lists permits re-classified out of it (e.g. roofing -> hvac) as well as deletions.
+        :param retries: Override the default retry configuration for this method
+        :param server_url: Override the default server URL for this method
+        :param timeout_ms: Override the default request timeout configuration for this method in milliseconds
+        :param http_headers: Additional headers to set or replace on requests.
+        """
+        base_url = None
+        url_variables = None
+        if timeout_ms is None:
+            timeout_ms = self.sdk_configuration.timeout_ms
+
+        if timeout_ms is None:
+            timeout_ms = 120000
+
+        if server_url is not None:
+            base_url = server_url
+        else:
+            base_url = self._get_url(base_url, url_variables)
+
+        request = models.SyncDeletionsRequest(
+            cursor=cursor,
+            since=since,
+            limit=limit,
+            record_kind=record_kind,
+            state=state,
+            category=category,
+        )
+
+        req = self._build_request_async(
+            method="GET",
+            path="/v1/permits/sync/deletions",
+            base_url=base_url,
+            url_variables=url_variables,
+            request=request,
+            request_body_required=False,
+            request_has_path_params=False,
+            request_has_query_params=True,
+            user_agent_header="user-agent",
+            accept_header_value="application/json",
+            http_headers=http_headers,
+            security=self.sdk_configuration.security,
+            allow_empty_value=None,
+            timeout_ms=timeout_ms,
+        )
+
+        if retries == UNSET:
+            if self.sdk_configuration.retry_config is not UNSET:
+                retries = self.sdk_configuration.retry_config
+
+        retry_config = None
+        if isinstance(retries, utils.RetryConfig):
+            retry_config = (retries, ["429", "500", "502", "503", "504"])
+
+        http_res = await self.do_request_async(
+            hook_ctx=HookContext(
+                config=self.sdk_configuration,
+                base_url=base_url or "",
+                operation_id="sync_deletions",
                 oauth2_scopes=None,
                 security_source=get_security_from_env(
                     self.sdk_configuration.security, models.Security
@@ -1239,6 +1621,8 @@ class Permits(BaseSDK):
         the change, not when the city recorded it. For push instead of poll, register a
         webhook (developer tier and above) and skip the polling entirely.
 
+        Record credits: when there is no active plan entitlement, one credit is charged per returned record, with a one-credit minimum for successful empty data responses. Property responses count their permits. CSV sizing previews cost 0 credits and share the per-key 60/minute request budget. Credit accounts cannot receive owner or contractor contact fields. An empty or expired wallet returns 402 with a pack URL before the data query. Concurrent requests for the same wallet can return 409; retry after one second. A final JSON page may overdraw once; the next purchase first covers that debt. CSV downloads are capped at the remaining credit balance.
+
         :param event_type: Filter by event type: new_permit, status_change, issued, completed, expired (the permit's expiration date has passed without it being finished; emitted when that date arrives)
         :param category: Permit category (e.g. solar, battery)
         :param city: City name
@@ -1335,7 +1719,7 @@ class Permits(BaseSDK):
         if utils.match_response(http_res, ["401", "429"], "application/json"):
             response_data = unmarshal_json_response(errors.ErrorDetailData, http_res)
             raise errors.ErrorDetail(response_data, http_res)
-        if utils.match_response(http_res, "4XX", "*"):
+        if utils.match_response(http_res, ["402", "409", "4XX"], "*"):
             http_res_text = utils.stream_to_text(http_res)
             raise errors.PermitstackDefaultError(
                 "API error occurred", http_res, http_res_text
@@ -1420,6 +1804,8 @@ class Permits(BaseSDK):
         the change, not when the city recorded it. For push instead of poll, register a
         webhook (developer tier and above) and skip the polling entirely.
 
+        Record credits: when there is no active plan entitlement, one credit is charged per returned record, with a one-credit minimum for successful empty data responses. Property responses count their permits. CSV sizing previews cost 0 credits and share the per-key 60/minute request budget. Credit accounts cannot receive owner or contractor contact fields. An empty or expired wallet returns 402 with a pack URL before the data query. Concurrent requests for the same wallet can return 409; retry after one second. A final JSON page may overdraw once; the next purchase first covers that debt. CSV downloads are capped at the remaining credit balance.
+
         :param event_type: Filter by event type: new_permit, status_change, issued, completed, expired (the permit's expiration date has passed without it being finished; emitted when that date arrives)
         :param category: Permit category (e.g. solar, battery)
         :param city: City name
@@ -1516,7 +1902,7 @@ class Permits(BaseSDK):
         if utils.match_response(http_res, ["401", "429"], "application/json"):
             response_data = unmarshal_json_response(errors.ErrorDetailData, http_res)
             raise errors.ErrorDetail(response_data, http_res)
-        if utils.match_response(http_res, "4XX", "*"):
+        if utils.match_response(http_res, ["402", "409", "4XX"], "*"):
             http_res_text = await utils.stream_to_text_async(http_res)
             raise errors.PermitstackDefaultError(
                 "API error occurred", http_res, http_res_text
@@ -1541,6 +1927,8 @@ class Permits(BaseSDK):
         r"""Get Permit
 
         Get full details for a single permit.
+
+        Record credits: when there is no active plan entitlement, one credit is charged per returned record, with a one-credit minimum for successful empty data responses. Property responses count their permits. CSV sizing previews cost 0 credits and share the per-key 60/minute request budget. Credit accounts cannot receive owner or contractor contact fields. An empty or expired wallet returns 402 with a pack URL before the data query. Concurrent requests for the same wallet can return 409; retry after one second. A final JSON page may overdraw once; the next purchase first covers that debt. CSV downloads are capped at the remaining credit balance.
 
         :param permit_id:
         :param retries: Override the default retry configuration for this method
@@ -1618,7 +2006,7 @@ class Permits(BaseSDK):
         if utils.match_response(http_res, ["401", "429"], "application/json"):
             response_data = unmarshal_json_response(errors.ErrorDetailData, http_res)
             raise errors.ErrorDetail(response_data, http_res)
-        if utils.match_response(http_res, "4XX", "*"):
+        if utils.match_response(http_res, ["402", "409", "4XX"], "*"):
             http_res_text = utils.stream_to_text(http_res)
             raise errors.PermitstackDefaultError(
                 "API error occurred", http_res, http_res_text
@@ -1643,6 +2031,8 @@ class Permits(BaseSDK):
         r"""Get Permit
 
         Get full details for a single permit.
+
+        Record credits: when there is no active plan entitlement, one credit is charged per returned record, with a one-credit minimum for successful empty data responses. Property responses count their permits. CSV sizing previews cost 0 credits and share the per-key 60/minute request budget. Credit accounts cannot receive owner or contractor contact fields. An empty or expired wallet returns 402 with a pack URL before the data query. Concurrent requests for the same wallet can return 409; retry after one second. A final JSON page may overdraw once; the next purchase first covers that debt. CSV downloads are capped at the remaining credit balance.
 
         :param permit_id:
         :param retries: Override the default retry configuration for this method
@@ -1720,7 +2110,7 @@ class Permits(BaseSDK):
         if utils.match_response(http_res, ["401", "429"], "application/json"):
             response_data = unmarshal_json_response(errors.ErrorDetailData, http_res)
             raise errors.ErrorDetail(response_data, http_res)
-        if utils.match_response(http_res, "4XX", "*"):
+        if utils.match_response(http_res, ["402", "409", "4XX"], "*"):
             http_res_text = await utils.stream_to_text_async(http_res)
             raise errors.PermitstackDefaultError(
                 "API error occurred", http_res, http_res_text
@@ -1747,7 +2137,9 @@ class Permits(BaseSDK):
     ) -> models.PermitSearchResponse:
         r"""Get Permits By Address
 
-        Get all permits for a specific address (partial match).
+        Search a page of held permit records using a partial address match. Results depend on source coverage, address matching, pagination and plan history limits. A match can include multiple properties; an empty result does not prove that no permit or work exists.
+
+        Record credits: when there is no active plan entitlement, one credit is charged per returned record, with a one-credit minimum for successful empty data responses. Property responses count their permits. CSV sizing previews cost 0 credits and share the per-key 60/minute request budget. Credit accounts cannot receive owner or contractor contact fields. An empty or expired wallet returns 402 with a pack URL before the data query. Concurrent requests for the same wallet can return 409; retry after one second. A final JSON page may overdraw once; the next purchase first covers that debt. CSV downloads are capped at the remaining credit balance.
 
         :param address:
         :param page:
@@ -1831,7 +2223,7 @@ class Permits(BaseSDK):
         if utils.match_response(http_res, ["401", "429"], "application/json"):
             response_data = unmarshal_json_response(errors.ErrorDetailData, http_res)
             raise errors.ErrorDetail(response_data, http_res)
-        if utils.match_response(http_res, "4XX", "*"):
+        if utils.match_response(http_res, ["402", "409", "4XX"], "*"):
             http_res_text = utils.stream_to_text(http_res)
             raise errors.PermitstackDefaultError(
                 "API error occurred", http_res, http_res_text
@@ -1858,7 +2250,9 @@ class Permits(BaseSDK):
     ) -> models.PermitSearchResponse:
         r"""Get Permits By Address
 
-        Get all permits for a specific address (partial match).
+        Search a page of held permit records using a partial address match. Results depend on source coverage, address matching, pagination and plan history limits. A match can include multiple properties; an empty result does not prove that no permit or work exists.
+
+        Record credits: when there is no active plan entitlement, one credit is charged per returned record, with a one-credit minimum for successful empty data responses. Property responses count their permits. CSV sizing previews cost 0 credits and share the per-key 60/minute request budget. Credit accounts cannot receive owner or contractor contact fields. An empty or expired wallet returns 402 with a pack URL before the data query. Concurrent requests for the same wallet can return 409; retry after one second. A final JSON page may overdraw once; the next purchase first covers that debt. CSV downloads are capped at the remaining credit balance.
 
         :param address:
         :param page:
@@ -1942,7 +2336,7 @@ class Permits(BaseSDK):
         if utils.match_response(http_res, ["401", "429"], "application/json"):
             response_data = unmarshal_json_response(errors.ErrorDetailData, http_res)
             raise errors.ErrorDetail(response_data, http_res)
-        if utils.match_response(http_res, "4XX", "*"):
+        if utils.match_response(http_res, ["402", "409", "4XX"], "*"):
             http_res_text = await utils.stream_to_text_async(http_res)
             raise errors.PermitstackDefaultError(
                 "API error occurred", http_res, http_res_text
@@ -1967,7 +2361,7 @@ class Permits(BaseSDK):
 
         Coverage statistics: total permits, every jurisdiction we hold, and the counties they fall in.
 
-        Each jurisdiction carries `data_through` (the newest permit we actually hold, measured),
+        Each jurisdiction carries nullable `data_through` (the newest held permit date where measured),
         plus `county` / `county_fips` (the county most of its permits fall in) and `counties`
         (the full measured mix with a `share` of the sample per county, since some cities straddle
         a county line). `counties` at the top level is the same data keyed by county, listing the
@@ -2064,7 +2458,7 @@ class Permits(BaseSDK):
 
         Coverage statistics: total permits, every jurisdiction we hold, and the counties they fall in.
 
-        Each jurisdiction carries `data_through` (the newest permit we actually hold, measured),
+        Each jurisdiction carries nullable `data_through` (the newest held permit date where measured),
         plus `county` / `county_fips` (the county most of its permits fall in) and `counties`
         (the full measured mix with a `share` of the sample per county, since some cities straddle
         a county line). `counties` at the top level is the same data keyed by county, listing the
@@ -2348,9 +2742,15 @@ class Permits(BaseSDK):
     ) -> models.PermitSearchResponse:
         r"""System Age
 
-        Addresses whose LATEST permit in the trade is min–max years old with nothing
-        since — the system is statistically due for replacement. Only trades with a real
-        lifecycle are supported (roofing, hvac, mechanical, solar=repower, pool).
+        Search held permit records by trade and permit age. The date basis is issue
+        date, falling back to filing date. The query selects the newest matching held
+        record at a recorded address within the selected age range, with no newer
+        matching record found. Supported trades: roofing, hvac, mechanical, solar and pool.
+
+        Results are paginated and depend on source coverage, classification and address
+        matching. A missing newer record does not establish that no later work occurred.
+        These dates do not verify installation, equipment age or replacement needs.
+        Review work scope, completion evidence and current condition separately.
 
         :param trade: roofing | hvac | mechanical | solar | pool
         :param state: 2-letter state code
@@ -2481,9 +2881,15 @@ class Permits(BaseSDK):
     ) -> models.PermitSearchResponse:
         r"""System Age
 
-        Addresses whose LATEST permit in the trade is min–max years old with nothing
-        since — the system is statistically due for replacement. Only trades with a real
-        lifecycle are supported (roofing, hvac, mechanical, solar=repower, pool).
+        Search held permit records by trade and permit age. The date basis is issue
+        date, falling back to filing date. The query selects the newest matching held
+        record at a recorded address within the selected age range, with no newer
+        matching record found. Supported trades: roofing, hvac, mechanical, solar and pool.
+
+        Results are paginated and depend on source coverage, classification and address
+        matching. A missing newer record does not establish that no later work occurred.
+        These dates do not verify installation, equipment age or replacement needs.
+        Review work scope, completion evidence and current condition separately.
 
         :param trade: roofing | hvac | mechanical | solar | pool
         :param state: 2-letter state code
@@ -2613,8 +3019,14 @@ class Permits(BaseSDK):
     ) -> models.PermitSearchResponse:
         r"""Battery Retrofit Candidates
 
-        Solar permits aged between min/max years whose address has NO battery permit
-        on file — the storage-retrofit lead list. Requires a location filter.
+        Search held solar permit records in the selected permit-age range with no
+        matching battery-tagged permit found at the same recorded address. Dates use
+        issue date, falling back to filing date. Requires a location filter; results
+        are paginated and depend on source coverage, classification and address matching.
+
+        An absent match does not establish that a property lacks a battery. Permit
+        dates do not verify installation or current equipment. Review scope,
+        completion and equipment suitability before assessing retrofit needs.
 
         :param state: 2-letter state code
         :param city: City name
@@ -2742,8 +3154,14 @@ class Permits(BaseSDK):
     ) -> models.PermitSearchResponse:
         r"""Battery Retrofit Candidates
 
-        Solar permits aged between min/max years whose address has NO battery permit
-        on file — the storage-retrofit lead list. Requires a location filter.
+        Search held solar permit records in the selected permit-age range with no
+        matching battery-tagged permit found at the same recorded address. Dates use
+        issue date, falling back to filing date. Requires a location filter; results
+        are paginated and depend on source coverage, classification and address matching.
+
+        An absent match does not establish that a property lacks a battery. Permit
+        dates do not verify installation or current equipment. Review scope,
+        completion and equipment suitability before assessing retrofit needs.
 
         :param state: 2-letter state code
         :param city: City name
@@ -2871,9 +3289,15 @@ class Permits(BaseSDK):
     ) -> models.PermitSearchResponse:
         r"""Reroof Due
 
-        Roofing permits aged min-max years whose address has NO newer roofing permit —
-        homes whose roof is statistically due for replacement. Alias of
-        /v1/plays/system-age?trade=roofing (kept as the discoverable roofing-first name).
+        Search held roofing permit records in the selected permit-age range, with
+        no newer matching roofing record found at the same recorded address. Dates use
+        issue date, falling back to filing date. Results are paginated and depend on
+        source coverage, classification and address matching.
+
+        A roofing record can describe a repair or proposed work. Its age does not
+        establish roof age or predict replacement, and missing records do not prove
+        that no later work occurred. Review scope, completion and current condition.
+        Alias of /v1/plays/system-age?trade=roofing.
 
         :param state: 2-letter state code
         :param city: City name
@@ -3001,9 +3425,15 @@ class Permits(BaseSDK):
     ) -> models.PermitSearchResponse:
         r"""Reroof Due
 
-        Roofing permits aged min-max years whose address has NO newer roofing permit —
-        homes whose roof is statistically due for replacement. Alias of
-        /v1/plays/system-age?trade=roofing (kept as the discoverable roofing-first name).
+        Search held roofing permit records in the selected permit-age range, with
+        no newer matching roofing record found at the same recorded address. Dates use
+        issue date, falling back to filing date. Results are paginated and depend on
+        source coverage, classification and address matching.
+
+        A roofing record can describe a repair or proposed work. Its age does not
+        establish roof age or predict replacement, and missing records do not prove
+        that no later work occurred. Review scope, completion and current condition.
+        Alias of /v1/plays/system-age?trade=roofing.
 
         :param state: 2-letter state code
         :param city: City name
@@ -3130,8 +3560,13 @@ class Permits(BaseSDK):
     ) -> models.PermitSearchResponse:
         r"""Orphan Recovery
 
-        PV permits whose installer (contractor, applicant, or owner) matches `installer`
-        in a territory — a named competitor's customer base. Requires a location filter.
+        Search held solar permit records using a case-insensitive substring match
+        in recorded contractor, applicant or owner fields. Requires a location filter;
+        results are paginated and depend on source coverage and available names.
+
+        A name match does not verify the installer, a customer relationship, completed
+        installation or current service needs. Review identity, project scope,
+        completion and current equipment before using a result as a prospect.
 
         :param installer: Installer name to match (contractor/applicant/owner)
         :param state: 2-letter state code
@@ -3256,8 +3691,13 @@ class Permits(BaseSDK):
     ) -> models.PermitSearchResponse:
         r"""Orphan Recovery
 
-        PV permits whose installer (contractor, applicant, or owner) matches `installer`
-        in a territory — a named competitor's customer base. Requires a location filter.
+        Search held solar permit records using a case-insensitive substring match
+        in recorded contractor, applicant or owner fields. Requires a location filter;
+        results are paginated and depend on source coverage and available names.
+
+        A name match does not verify the installer, a customer relationship, completed
+        installation or current service needs. Review identity, project scope,
+        completion and current equipment before using a result as a prospect.
 
         :param installer: Installer name to match (contractor/applicant/owner)
         :param state: 2-letter state code
@@ -3375,11 +3815,17 @@ class Permits(BaseSDK):
     ) -> Any:
         r"""List Covered Jurisdictions
 
-        Every jurisdiction we cover, with how current and how complete each one is.
+        Covered jurisdictions with measured currency and source-capture labels where available.
 
-        `data_through` is the newest permit we actually hold, measured -- not when we last
-        polled the source. `freshness_label` and `completeness_label` are the same sentences the
-        export picker and the delivered manifest use, so this can never disagree with them.
+        `data_through` is the newest held permit date where measured, not a poll time.
+        Dates and capture estimates may be unknown; a current date does not establish
+        complete capture. `freshness_label` and `completeness_label` use the shared
+        definitions also used by the export picker and delivered manifest.
+
+        `last_refreshed` is the UTC date we last finished reading the source, whether or not it
+        had anything new: a refresh date, never a currency claim (that is `data_through`).
+        `previous_names` lists the names the same jurisdiction `id` was published under before,
+        oldest first, each with the date it stopped being used. The id never changes on a rename.
 
         :param retries: Override the default retry configuration for this method
         :param server_url: Override the default server URL for this method
@@ -3469,11 +3915,17 @@ class Permits(BaseSDK):
     ) -> Any:
         r"""List Covered Jurisdictions
 
-        Every jurisdiction we cover, with how current and how complete each one is.
+        Covered jurisdictions with measured currency and source-capture labels where available.
 
-        `data_through` is the newest permit we actually hold, measured -- not when we last
-        polled the source. `freshness_label` and `completeness_label` are the same sentences the
-        export picker and the delivered manifest use, so this can never disagree with them.
+        `data_through` is the newest held permit date where measured, not a poll time.
+        Dates and capture estimates may be unknown; a current date does not establish
+        complete capture. `freshness_label` and `completeness_label` use the shared
+        definitions also used by the export picker and delivered manifest.
+
+        `last_refreshed` is the UTC date we last finished reading the source, whether or not it
+        had anything new: a refresh date, never a currency claim (that is `data_through`).
+        `previous_names` lists the names the same jurisdiction `id` was published under before,
+        oldest first, each with the date it stopped being used. The id never changes on a rename.
 
         :param retries: Override the default retry configuration for this method
         :param server_url: Override the default server URL for this method

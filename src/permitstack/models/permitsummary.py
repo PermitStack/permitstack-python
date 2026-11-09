@@ -10,7 +10,10 @@ from permitstack.types import (
     UNSET,
     UNSET_SENTINEL,
     UnrecognizedStr,
+    current_exclude_none,
+    serialize_with_info,
 )
+from permitstack.types.basemodel import current_filtered_dump
 from pydantic import model_serializer
 from typing import List, Literal, Union
 from typing_extensions import NotRequired, TypedDict
@@ -30,7 +33,7 @@ PermitSummaryStatus = Union[
     ],
     UnrecognizedStr,
 ]
-r"""One of FILED, ISSUED, IN_PROGRESS, FINAL, EXPIRED, CANCELLED, REVOKED, INTERCONNECTED, UNKNOWN -- normalised by us from each source's own vocabulary. UNKNOWN means the source published no status, never that the permit is inactive. INTERCONNECTED comes from the California NEM solar feed."""
+r"""One of FILED, ISSUED, IN_PROGRESS, FINAL, EXPIRED, CANCELLED, REVOKED, INTERCONNECTED, UNKNOWN -- normalised by us from each source's own vocabulary. UNKNOWN means no recognized normalized status is available; the source value may be missing or unrecognized. It does not establish whether the permit is active. INTERCONNECTED comes from the California NEM solar feed."""
 
 
 PermitSummaryCategory = Union[
@@ -69,49 +72,49 @@ class PermitSummaryTypedDict(TypedDict):
     permit_number: Nullable[str]
     r"""The permit number as the issuing jurisdiction publishes it. Not unique across jurisdictions, and not always present."""
     status: PermitSummaryStatus
-    r"""One of FILED, ISSUED, IN_PROGRESS, FINAL, EXPIRED, CANCELLED, REVOKED, INTERCONNECTED, UNKNOWN -- normalised by us from each source's own vocabulary. UNKNOWN means the source published no status, never that the permit is inactive. INTERCONNECTED comes from the California NEM solar feed."""
+    r"""One of FILED, ISSUED, IN_PROGRESS, FINAL, EXPIRED, CANCELLED, REVOKED, INTERCONNECTED, UNKNOWN -- normalised by us from each source's own vocabulary. UNKNOWN means no recognized normalized status is available; the source value may be missing or unrecognized. It does not establish whether the permit is active. INTERCONNECTED comes from the California NEM solar feed."""
     category: PermitSummaryCategory
     r"""Trade/work classification, UPPERCASE. One of: NEW_CONSTRUCTION, RENOVATION, DEMOLITION, ELECTRICAL, PLUMBING, MECHANICAL, ROOFING, SOLAR, BATTERY, EV_CHARGER, HVAC, FIRE_ALARM, SIGN, FENCE, POOL, FOUNDATION, ADDITION, INTERIOR_REMODEL, GRADING, OTHER. Derived by us from the permit type and description, not published by the city. NOTE when FILTERING: ?category=hvac matches HVAC *and* MECHANICAL, and ?category=mechanical does the same, because HVAC work is routinely filed as MECHANICAL -- they are one market and a bare equality would hide half of it."""
     tags: Nullable[List[str]]
     r"""Free-form keywords extracted from the description (e.g. 'pool', 'reroof'). Additive; do not rely on a fixed vocabulary."""
     property_type: str
-    r"""RESIDENTIAL, COMMERCIAL, INDUSTRIAL, MIXED_USE or UNKNOWN. UNKNOWN is common -- many feeds publish nothing that implies a property type."""
+    r"""RESIDENTIAL, COMMERCIAL, INDUSTRIAL, MIXED_USE or UNKNOWN. UNKNOWN means no recognized normalized property type is available. Source omissions, mapping gaps or unrecognized values can cause this."""
     address_street: Nullable[str]
-    r"""Street address as published. Stored verbatim, so spacing can be irregular; our address matching normalises whitespace for you."""
+    r"""Held street address mapped from source fields. It may be assembled from components or split from a postal address; spacing can vary. Address matching normalises whitespace."""
     address_city: Nullable[str]
-    r"""City. Null where the feed publishes none -- notably county-wide feeds. Read null as unknown, never as 'not in a city'."""
+    r"""City recorded for this held permit. Null means no usable normalized city is available; it does not establish that the property is outside a city or that the source never publishes one."""
     address_state: Nullable[str]
-    r"""2-letter state. Null on 6.6M permits (7.3%) whose feed never populates it; those rows are still returned by ?state= searches, which admit them on independent evidence of the jurisdiction."""
+    r"""2-letter state recorded for this held permit. Null means no usable normalized state is available. A state search can still include such rows using independent jurisdiction evidence."""
     address_zip: Nullable[str]
     r"""5-digit ZIP where published."""
     description_raw: Nullable[str]
-    r"""The scope of work exactly as the jurisdiction published it. The single most useful field for lead qualification, and the input our category classifier reads."""
+    r"""Held source-derived work description. Text may be combined from multiple fields, cleaned, or have contacts removed. Whole-value placeholders may become null. Used by the category classifier; not a verbatim copy or evidence that work was completed."""
     estimated_value: Nullable[float]
     r"""Declared job value in USD, as published. Frequently null and occasionally nominal -- treat 0 and 1 as 'not stated'."""
     date_filed: Nullable[date]
-    r"""Application/filing date. Null where the source publishes only an issue date."""
+    r"""Application/filing date where mapped and usable. Null means no usable held filing date is available; source omissions, mapping gaps or validation can cause this."""
     date_issued: Nullable[date]
-    r"""Issue date. Null on ~25% of permits estate-wide -- whole feeds publish only a filed date -- which is why date_after/date_before filter on COALESCE(date_issued, date_filed) and issued_after does not."""
+    r"""Issue date where mapped and usable. Null means no usable held issue date is available; it does not establish what dates the source publishes. date_after/date_before filter on COALESCE(date_issued, date_filed); issued_after uses only date_issued."""
     date_completed: Nullable[date]
     r"""Completion/final date where the source publishes one. Usually null."""
     parcel_id: NotRequired[Nullable[str]]
-    r"""Assessor parcel number / APN exactly as the SOURCE publishes it -- formatting varies by county and is not normalised. ~41% populated estate-wide and entirely dependent on whether the source publishes one, so read a null as 'this feed does not carry a parcel', never as 'this property has none'. Filterable via ?parcel=."""
+    r"""Assessor parcel number / APN, either published with the permit or matched from an appraiser roll by situs address. Formatting varies by source and is preserved. Null means no usable parcel is mapped on this record; it does not establish that the upstream feed or property has no parcel. Filterable via ?parcel= after the parcel index is refreshed."""
     approval_days: NotRequired[Nullable[int]]
     r"""Calendar days from date_filed to date_issued (null unless both dates present)"""
     construction_days: NotRequired[Nullable[int]]
     r"""Calendar days from date_issued to date_completed (null unless both dates present)"""
     contractor_name: NotRequired[Nullable[str]]
-    r"""Contractor of record, cleaned and de-duplicated by us. Null where the feed publishes no contractor -- which is whole jurisdictions, not scattered rows: 45% of permits estate-wide carry one. A page of nulls usually means the source does not publish contractors, not that our data is missing; the `jurisdiction_coverage` block on a search response tells you which."""
+    r"""Contractor name linked to the held permit record after cleaning and matching. Null values can reflect source omissions, mapping gaps or unmatched names. The jurisdiction_coverage block reports contractor-name presence on the current page; it does not prove complete source capture."""
     contractor_id: NotRequired[Nullable[str]]
-    r"""Opaque id of the contractor on this permit. Pass it to GET /v1/contractors/{id} for the full record; null when the source publishes no contractor for this permit."""
+    r"""Opaque id of the contractor linked to this held permit. Use GET /v1/contractors/{id} for its record. Null means no contractor is linked; source omissions and matching gaps can both cause this."""
     owner_name: NotRequired[Nullable[str]]
-    r"""Owner of record. contractor_name null + owner_name set means no contractor was recorded -- often a homeowner who pulled the permit themselves, which is a sales lead. Caveat: on feeds that capture no contractor at all, EVERY permit looks owner-filed and the owner may be a builder, not a homeowner. Use the ?owner_filed= filter rather than inferring this yourself."""
+    r"""Owner name recorded by the source, subject to field access. A present owner name and absent contractor name do not establish who filed the permit, a homeowner, purchase intent or a sales opportunity. Source omissions and matching gaps can explain missing contractor data. Review the owner_filed filter semantics and source coverage."""
     owner_address: NotRequired[Nullable[str]]
-    r"""Property-owner MAILING address. Business plan ($149/mo) and above; null on every other plan, which is a gate and not an absence of data. Joined from county assessor rolls by parcel, so coverage is bimodal -- near-complete in the jurisdictions whose roll we have loaded, absent in those we have not. Never read a null as 'this property has no owner on record'."""
+    r"""Property-owner mailing address. Business plan ($149/mo) and above; null below that access gate. Joined from held county assessor records by parcel. Source availability, capture and matching vary by jurisdiction; loading a roll does not establish complete address coverage. A null value does not establish that a property has no owner on record."""
     jurisdiction_name: NotRequired[Nullable[str]]
     r"""The PermitStack data source this permit came from -- a city, county or statewide feed, which is not always the permit's own city."""
     latitude: NotRequired[Nullable[float]]
-    r"""WGS84 latitude. Null where the source publishes no coordinates and we could not geocode it; such permits are invisible to radius, bbox and polygon search."""
+    r"""WGS84 latitude. Null means no usable latitude is held after mapping and any geocoding; it does not establish that the source lacks coordinates. Permits without usable coordinates are absent from radius, bbox and polygon search."""
     longitude: NotRequired[Nullable[float]]
     r"""WGS84 longitude."""
     location_source: NotRequired[Nullable[str]]
@@ -130,7 +133,7 @@ class PermitSummary(BaseModel):
     r"""The permit number as the issuing jurisdiction publishes it. Not unique across jurisdictions, and not always present."""
 
     status: PermitSummaryStatus
-    r"""One of FILED, ISSUED, IN_PROGRESS, FINAL, EXPIRED, CANCELLED, REVOKED, INTERCONNECTED, UNKNOWN -- normalised by us from each source's own vocabulary. UNKNOWN means the source published no status, never that the permit is inactive. INTERCONNECTED comes from the California NEM solar feed."""
+    r"""One of FILED, ISSUED, IN_PROGRESS, FINAL, EXPIRED, CANCELLED, REVOKED, INTERCONNECTED, UNKNOWN -- normalised by us from each source's own vocabulary. UNKNOWN means no recognized normalized status is available; the source value may be missing or unrecognized. It does not establish whether the permit is active. INTERCONNECTED comes from the California NEM solar feed."""
 
     category: PermitSummaryCategory
     r"""Trade/work classification, UPPERCASE. One of: NEW_CONSTRUCTION, RENOVATION, DEMOLITION, ELECTRICAL, PLUMBING, MECHANICAL, ROOFING, SOLAR, BATTERY, EV_CHARGER, HVAC, FIRE_ALARM, SIGN, FENCE, POOL, FOUNDATION, ADDITION, INTERIOR_REMODEL, GRADING, OTHER. Derived by us from the permit type and description, not published by the city. NOTE when FILTERING: ?category=hvac matches HVAC *and* MECHANICAL, and ?category=mechanical does the same, because HVAC work is routinely filed as MECHANICAL -- they are one market and a bare equality would hide half of it."""
@@ -139,37 +142,37 @@ class PermitSummary(BaseModel):
     r"""Free-form keywords extracted from the description (e.g. 'pool', 'reroof'). Additive; do not rely on a fixed vocabulary."""
 
     property_type: str
-    r"""RESIDENTIAL, COMMERCIAL, INDUSTRIAL, MIXED_USE or UNKNOWN. UNKNOWN is common -- many feeds publish nothing that implies a property type."""
+    r"""RESIDENTIAL, COMMERCIAL, INDUSTRIAL, MIXED_USE or UNKNOWN. UNKNOWN means no recognized normalized property type is available. Source omissions, mapping gaps or unrecognized values can cause this."""
 
     address_street: Nullable[str]
-    r"""Street address as published. Stored verbatim, so spacing can be irregular; our address matching normalises whitespace for you."""
+    r"""Held street address mapped from source fields. It may be assembled from components or split from a postal address; spacing can vary. Address matching normalises whitespace."""
 
     address_city: Nullable[str]
-    r"""City. Null where the feed publishes none -- notably county-wide feeds. Read null as unknown, never as 'not in a city'."""
+    r"""City recorded for this held permit. Null means no usable normalized city is available; it does not establish that the property is outside a city or that the source never publishes one."""
 
     address_state: Nullable[str]
-    r"""2-letter state. Null on 6.6M permits (7.3%) whose feed never populates it; those rows are still returned by ?state= searches, which admit them on independent evidence of the jurisdiction."""
+    r"""2-letter state recorded for this held permit. Null means no usable normalized state is available. A state search can still include such rows using independent jurisdiction evidence."""
 
     address_zip: Nullable[str]
     r"""5-digit ZIP where published."""
 
     description_raw: Nullable[str]
-    r"""The scope of work exactly as the jurisdiction published it. The single most useful field for lead qualification, and the input our category classifier reads."""
+    r"""Held source-derived work description. Text may be combined from multiple fields, cleaned, or have contacts removed. Whole-value placeholders may become null. Used by the category classifier; not a verbatim copy or evidence that work was completed."""
 
     estimated_value: Nullable[float]
     r"""Declared job value in USD, as published. Frequently null and occasionally nominal -- treat 0 and 1 as 'not stated'."""
 
     date_filed: Nullable[date]
-    r"""Application/filing date. Null where the source publishes only an issue date."""
+    r"""Application/filing date where mapped and usable. Null means no usable held filing date is available; source omissions, mapping gaps or validation can cause this."""
 
     date_issued: Nullable[date]
-    r"""Issue date. Null on ~25% of permits estate-wide -- whole feeds publish only a filed date -- which is why date_after/date_before filter on COALESCE(date_issued, date_filed) and issued_after does not."""
+    r"""Issue date where mapped and usable. Null means no usable held issue date is available; it does not establish what dates the source publishes. date_after/date_before filter on COALESCE(date_issued, date_filed); issued_after uses only date_issued."""
 
     date_completed: Nullable[date]
     r"""Completion/final date where the source publishes one. Usually null."""
 
     parcel_id: OptionalNullable[str] = UNSET
-    r"""Assessor parcel number / APN exactly as the SOURCE publishes it -- formatting varies by county and is not normalised. ~41% populated estate-wide and entirely dependent on whether the source publishes one, so read a null as 'this feed does not carry a parcel', never as 'this property has none'. Filterable via ?parcel=."""
+    r"""Assessor parcel number / APN, either published with the permit or matched from an appraiser roll by situs address. Formatting varies by source and is preserved. Null means no usable parcel is mapped on this record; it does not establish that the upstream feed or property has no parcel. Filterable via ?parcel= after the parcel index is refreshed."""
 
     approval_days: OptionalNullable[int] = UNSET
     r"""Calendar days from date_filed to date_issued (null unless both dates present)"""
@@ -178,22 +181,22 @@ class PermitSummary(BaseModel):
     r"""Calendar days from date_issued to date_completed (null unless both dates present)"""
 
     contractor_name: OptionalNullable[str] = UNSET
-    r"""Contractor of record, cleaned and de-duplicated by us. Null where the feed publishes no contractor -- which is whole jurisdictions, not scattered rows: 45% of permits estate-wide carry one. A page of nulls usually means the source does not publish contractors, not that our data is missing; the `jurisdiction_coverage` block on a search response tells you which."""
+    r"""Contractor name linked to the held permit record after cleaning and matching. Null values can reflect source omissions, mapping gaps or unmatched names. The jurisdiction_coverage block reports contractor-name presence on the current page; it does not prove complete source capture."""
 
     contractor_id: OptionalNullable[str] = UNSET
-    r"""Opaque id of the contractor on this permit. Pass it to GET /v1/contractors/{id} for the full record; null when the source publishes no contractor for this permit."""
+    r"""Opaque id of the contractor linked to this held permit. Use GET /v1/contractors/{id} for its record. Null means no contractor is linked; source omissions and matching gaps can both cause this."""
 
     owner_name: OptionalNullable[str] = UNSET
-    r"""Owner of record. contractor_name null + owner_name set means no contractor was recorded -- often a homeowner who pulled the permit themselves, which is a sales lead. Caveat: on feeds that capture no contractor at all, EVERY permit looks owner-filed and the owner may be a builder, not a homeowner. Use the ?owner_filed= filter rather than inferring this yourself."""
+    r"""Owner name recorded by the source, subject to field access. A present owner name and absent contractor name do not establish who filed the permit, a homeowner, purchase intent or a sales opportunity. Source omissions and matching gaps can explain missing contractor data. Review the owner_filed filter semantics and source coverage."""
 
     owner_address: OptionalNullable[str] = UNSET
-    r"""Property-owner MAILING address. Business plan ($149/mo) and above; null on every other plan, which is a gate and not an absence of data. Joined from county assessor rolls by parcel, so coverage is bimodal -- near-complete in the jurisdictions whose roll we have loaded, absent in those we have not. Never read a null as 'this property has no owner on record'."""
+    r"""Property-owner mailing address. Business plan ($149/mo) and above; null below that access gate. Joined from held county assessor records by parcel. Source availability, capture and matching vary by jurisdiction; loading a roll does not establish complete address coverage. A null value does not establish that a property has no owner on record."""
 
     jurisdiction_name: OptionalNullable[str] = UNSET
     r"""The PermitStack data source this permit came from -- a city, county or statewide feed, which is not always the permit's own city."""
 
     latitude: OptionalNullable[float] = UNSET
-    r"""WGS84 latitude. Null where the source publishes no coordinates and we could not geocode it; such permits are invisible to radius, bbox and polygon search."""
+    r"""WGS84 latitude. Null means no usable latitude is held after mapping and any geocoding; it does not establish that the source lacks coordinates. Permits without usable coordinates are absent from radius, bbox and polygon search."""
 
     longitude: OptionalNullable[float] = UNSET
     r"""WGS84 longitude."""
@@ -205,6 +208,9 @@ class PermitSummary(BaseModel):
     r"""Structured detail parsed from the description (e.g. solar kW) where we could extract it. Null for most permits."""
 
     @model_serializer(mode="wrap")
+    def _serialize_model_with_info(self, handler, info):
+        return serialize_with_info(self.serialize_model, handler, info)
+
     def serialize_model(self, handler):
         optional_fields = set(
             [
@@ -249,11 +255,15 @@ class PermitSummary(BaseModel):
                 "enrichment",
             ]
         )
+        exclude_none = current_exclude_none()
+        skip_filtered = exclude_none is False or current_filtered_dump()
         serialized = handler(self)
         m = {}
 
         for n, f in type(self).model_fields.items():
-            k = f.alias or n
+            k = f.alias if f.alias is not None else n
+            if k not in serialized and n not in serialized and skip_filtered:
+                continue
             val = serialized.get(k, serialized.get(n))
             is_nullable_and_explicitly_set = (
                 k in nullable_fields

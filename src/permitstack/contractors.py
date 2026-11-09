@@ -35,6 +35,8 @@ class Contractors(BaseSDK):
 
         Search contractors by name, location, or specialty, ranked by activity score.
 
+        Record credits: when there is no active plan entitlement, one credit is charged per returned record, with a one-credit minimum for successful empty data responses. Property responses count their permits. CSV sizing previews cost 0 credits and share the per-key 60/minute request budget. Credit accounts cannot receive owner or contractor contact fields. An empty or expired wallet returns 402 with a pack URL before the data query. Concurrent requests for the same wallet can return 409; retry after one second. A final JSON page may overdraw once; the next purchase first covers that debt. CSV downloads are capped at the remaining credit balance.
+
         :param name: Contractor name (partial match)
         :param state: 2-letter state code
         :param city: City name
@@ -131,7 +133,7 @@ class Contractors(BaseSDK):
         if utils.match_response(http_res, ["401", "429"], "application/json"):
             response_data = unmarshal_json_response(errors.ErrorDetailData, http_res)
             raise errors.ErrorDetail(response_data, http_res)
-        if utils.match_response(http_res, "4XX", "*"):
+        if utils.match_response(http_res, ["402", "409", "4XX"], "*"):
             http_res_text = utils.stream_to_text(http_res)
             raise errors.PermitstackDefaultError(
                 "API error occurred", http_res, http_res_text
@@ -167,6 +169,8 @@ class Contractors(BaseSDK):
 
         Search contractors by name, location, or specialty, ranked by activity score.
 
+        Record credits: when there is no active plan entitlement, one credit is charged per returned record, with a one-credit minimum for successful empty data responses. Property responses count their permits. CSV sizing previews cost 0 credits and share the per-key 60/minute request budget. Credit accounts cannot receive owner or contractor contact fields. An empty or expired wallet returns 402 with a pack URL before the data query. Concurrent requests for the same wallet can return 409; retry after one second. A final JSON page may overdraw once; the next purchase first covers that debt. CSV downloads are capped at the remaining credit balance.
+
         :param name: Contractor name (partial match)
         :param state: 2-letter state code
         :param city: City name
@@ -263,7 +267,7 @@ class Contractors(BaseSDK):
         if utils.match_response(http_res, ["401", "429"], "application/json"):
             response_data = unmarshal_json_response(errors.ErrorDetailData, http_res)
             raise errors.ErrorDetail(response_data, http_res)
-        if utils.match_response(http_res, "4XX", "*"):
+        if utils.match_response(http_res, ["402", "409", "4XX"], "*"):
             http_res_text = await utils.stream_to_text_async(http_res)
             raise errors.PermitstackDefaultError(
                 "API error occurred", http_res, http_res_text
@@ -289,10 +293,12 @@ class Contractors(BaseSDK):
 
         Get a contractor's full profile with permit stats.
 
-        `phone` and `email` are contractor contact fields gated to the Developer plan and up
-        (see /v1/billing/plans for current pricing); on free/indie/hobbyist they return null.
-        `name`, `license_number`, `specialties`, `city`/`state`/`address`, and the stats are
-        available on all plans.
+        `phone`, `email` and the street `address` are contractor contact fields gated to the
+        Developer plan and up (see /v1/billing/plans for current pricing); on free/indie/hobbyist
+        they return null and `locked_fields` names them. `name`, `license_number`, `specialties`,
+        `city`/`state`/`zip_code`, and the stats are available on all plans.
+
+        Record credits: when there is no active plan entitlement, one credit is charged per returned record, with a one-credit minimum for successful empty data responses. Property responses count their permits. CSV sizing previews cost 0 credits and share the per-key 60/minute request budget. Credit accounts cannot receive owner or contractor contact fields. An empty or expired wallet returns 402 with a pack URL before the data query. Concurrent requests for the same wallet can return 409; retry after one second. A final JSON page may overdraw once; the next purchase first covers that debt. CSV downloads are capped at the remaining credit balance.
 
         :param contractor_id:
         :param retries: Override the default retry configuration for this method
@@ -370,7 +376,7 @@ class Contractors(BaseSDK):
         if utils.match_response(http_res, ["401", "429"], "application/json"):
             response_data = unmarshal_json_response(errors.ErrorDetailData, http_res)
             raise errors.ErrorDetail(response_data, http_res)
-        if utils.match_response(http_res, "4XX", "*"):
+        if utils.match_response(http_res, ["402", "409", "4XX"], "*"):
             http_res_text = utils.stream_to_text(http_res)
             raise errors.PermitstackDefaultError(
                 "API error occurred", http_res, http_res_text
@@ -396,10 +402,12 @@ class Contractors(BaseSDK):
 
         Get a contractor's full profile with permit stats.
 
-        `phone` and `email` are contractor contact fields gated to the Developer plan and up
-        (see /v1/billing/plans for current pricing); on free/indie/hobbyist they return null.
-        `name`, `license_number`, `specialties`, `city`/`state`/`address`, and the stats are
-        available on all plans.
+        `phone`, `email` and the street `address` are contractor contact fields gated to the
+        Developer plan and up (see /v1/billing/plans for current pricing); on free/indie/hobbyist
+        they return null and `locked_fields` names them. `name`, `license_number`, `specialties`,
+        `city`/`state`/`zip_code`, and the stats are available on all plans.
+
+        Record credits: when there is no active plan entitlement, one credit is charged per returned record, with a one-credit minimum for successful empty data responses. Property responses count their permits. CSV sizing previews cost 0 credits and share the per-key 60/minute request budget. Credit accounts cannot receive owner or contractor contact fields. An empty or expired wallet returns 402 with a pack URL before the data query. Concurrent requests for the same wallet can return 409; retry after one second. A final JSON page may overdraw once; the next purchase first covers that debt. CSV downloads are capped at the remaining credit balance.
 
         :param contractor_id:
         :param retries: Override the default retry configuration for this method
@@ -477,7 +485,7 @@ class Contractors(BaseSDK):
         if utils.match_response(http_res, ["401", "429"], "application/json"):
             response_data = unmarshal_json_response(errors.ErrorDetailData, http_res)
             raise errors.ErrorDetail(response_data, http_res)
-        if utils.match_response(http_res, "4XX", "*"):
+        if utils.match_response(http_res, ["402", "409", "4XX"], "*"):
             http_res_text = await utils.stream_to_text_async(http_res)
             raise errors.PermitstackDefaultError(
                 "API error occurred", http_res, http_res_text
@@ -503,7 +511,18 @@ class Contractors(BaseSDK):
     ) -> Any:
         r"""Get Contractor Permits
 
-        Get all permits associated with a contractor.
+        Search a page of held permit records linked to a contractor. Source coverage,
+        available names and contractor matching affect results; these records are not
+        a complete project history or proof of completed work.
+
+        Free keys created after the grandfathering cutoff (free_new) see only their recent
+        window, exactly as on /v1/permits/search and /v1/property/history, and the page is
+        capped at their tier's max_per_page. Paid and grandfathered (free_legacy) keys see the
+        held history without that date restriction, subject to pagination and coverage.
+        The window is stated in the X-PermitStack-Date-Window-*
+        headers, the same additive signal property history uses.
+
+        Record credits: when there is no active plan entitlement, one credit is charged per returned record, with a one-credit minimum for successful empty data responses. Property responses count their permits. CSV sizing previews cost 0 credits and share the per-key 60/minute request budget. Credit accounts cannot receive owner or contractor contact fields. An empty or expired wallet returns 402 with a pack URL before the data query. Concurrent requests for the same wallet can return 409; retry after one second. A final JSON page may overdraw once; the next purchase first covers that debt. CSV downloads are capped at the remaining credit balance.
 
         :param contractor_id:
         :param page:
@@ -585,7 +604,7 @@ class Contractors(BaseSDK):
         if utils.match_response(http_res, ["401", "429"], "application/json"):
             response_data = unmarshal_json_response(errors.ErrorDetailData, http_res)
             raise errors.ErrorDetail(response_data, http_res)
-        if utils.match_response(http_res, "4XX", "*"):
+        if utils.match_response(http_res, ["402", "409", "4XX"], "*"):
             http_res_text = utils.stream_to_text(http_res)
             raise errors.PermitstackDefaultError(
                 "API error occurred", http_res, http_res_text
@@ -611,7 +630,18 @@ class Contractors(BaseSDK):
     ) -> Any:
         r"""Get Contractor Permits
 
-        Get all permits associated with a contractor.
+        Search a page of held permit records linked to a contractor. Source coverage,
+        available names and contractor matching affect results; these records are not
+        a complete project history or proof of completed work.
+
+        Free keys created after the grandfathering cutoff (free_new) see only their recent
+        window, exactly as on /v1/permits/search and /v1/property/history, and the page is
+        capped at their tier's max_per_page. Paid and grandfathered (free_legacy) keys see the
+        held history without that date restriction, subject to pagination and coverage.
+        The window is stated in the X-PermitStack-Date-Window-*
+        headers, the same additive signal property history uses.
+
+        Record credits: when there is no active plan entitlement, one credit is charged per returned record, with a one-credit minimum for successful empty data responses. Property responses count their permits. CSV sizing previews cost 0 credits and share the per-key 60/minute request budget. Credit accounts cannot receive owner or contractor contact fields. An empty or expired wallet returns 402 with a pack URL before the data query. Concurrent requests for the same wallet can return 409; retry after one second. A final JSON page may overdraw once; the next purchase first covers that debt. CSV downloads are capped at the remaining credit balance.
 
         :param contractor_id:
         :param page:
@@ -693,7 +723,7 @@ class Contractors(BaseSDK):
         if utils.match_response(http_res, ["401", "429"], "application/json"):
             response_data = unmarshal_json_response(errors.ErrorDetailData, http_res)
             raise errors.ErrorDetail(response_data, http_res)
-        if utils.match_response(http_res, "4XX", "*"):
+        if utils.match_response(http_res, ["402", "409", "4XX"], "*"):
             http_res_text = await utils.stream_to_text_async(http_res)
             raise errors.PermitstackDefaultError(
                 "API error occurred", http_res, http_res_text
