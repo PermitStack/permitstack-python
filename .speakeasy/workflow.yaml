@@ -17,3 +17,10 @@ targets:
             labelOverride:
                 fixedValue: Python (SDK)
             blocking: false
+        # Declaring the PyPI publish target is what makes the generator render
+        # `pip install permitstack` in README "SDK Installation" instead of
+        # `pip install git+<UNSET>.git` plus a "finish publishing" TIP (audit 2026-12-01 ISS-232).
+        # The token is read from the environment at publish time; scripts/publish.sh is unchanged.
+        publish:
+            pypi:
+                token: $pypi_token
